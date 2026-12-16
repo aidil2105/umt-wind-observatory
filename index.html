@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>UMT Wind &amp; Weather Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #f3f6f9;
+    --surface: #ffffff;
+    --surface-subtle: #edf2f6;
+    --surface-hover: #e5edf3;
+    --border: rgba(15, 29, 44, 0.1);
+    --border-strong: rgba(15, 29, 44, 0.18);
+    --text: #0f1d2c;
+    --muted: #4b5d70;
+    --accent: #0e6ba8;
+    --accent-soft: rgba(14, 107, 168, 0.11);
+    --wind: #0f766e;
+    --wind-soft: rgba(15, 118, 110, 0.14);
+    --temp: #c2410c;
+    --temp-soft: rgba(194, 65, 12, 0.12);
+    --hum: #0891b2;
+    --hum-soft: rgba(8, 145, 178, 0.12);
+    --press: #0e6ba8;
+    --press-soft: rgba(14, 107, 168, 0.12);
+    --ok: #0f766e;
+    --warn: #b45309;
+    --err: #b91c1c;
+    --compass-face: #f8fafc;
+    --compass-ring: rgba(15, 29, 44, 0.14);
+    --compass-subring: rgba(15, 29, 44, 0.08);
+    --shadow-sm: 0 1px 2px rgba(15, 29, 44, 0.04), 0 8px 24px rgba(15, 29, 44, 0.04);
+    --font-display: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-body: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --text-lg: 1.25rem;     /* 20px (1.33x body) */
+    --text-base: 0.9375rem; /* 15px */
+    --text-sm: 0.8125rem;   /* 13px */
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  html[data-theme="dark"] {
+    --bg: #0b131b;
+    --surface: #111c27;
+    --surface-subtle: #172534;
+    --surface-hover: #1e3043;
+    --border: rgba(226, 238, 248, 0.1);
+    --border-strong: rgba(226, 238, 248, 0.2);
+    --text: #eef4f9;
+    --muted: #98adbf;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --wind: #2dd4bf;
+    --wind-soft: rgba(45, 212, 191, 0.16);
+    --temp: #fb923c;
+    --temp-soft: rgba(251, 146, 60, 0.15);
+    --hum: #22d3ee;
+    --hum-soft: rgba(34, 211, 238, 0.15);
+    --press: #60a5fa;
+    --press-soft: rgba(96, 165, 250, 0.15);
+    --ok: #2dd4bf;
+    --warn: #fbbf24;
+    --err: #f87171;
+    --compass-face: #0d1721;
+    --compass-ring: rgba(226, 238, 248, 0.16);
+    --compass-subring: rgba(226, 238, 248, 0.08);
+    --shadow-sm: 0 2px 16px rgba(0, 0, 0, 0.28);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    overflow-x: clip;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Sticky compact single-line masthead */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .brand-title {
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .brand-meta {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .segmented {
+    display: inline-flex;
+    align-items: center;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+  }
+
+  .segmented button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+                color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .segmented button:hover {
+    color: var(--text);
+  }
+
+  .segmented button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(15, 29, 44, 0.08);
+  }
+
+  .btn-primary {
+    appearance: none;
+    border: 1px solid transparent;
+    background: var(--accent);
+    color: #ffffff;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    padding: 8px 15px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html[data-theme="dark"] .btn-primary {
+    color: #07131e;
+  }
+
+  .btn-primary:hover {
+    opacity: 0.9;
+  }
+
+  .btn-primary:active {
+    transform: translateY(1px);
+  }
+
+  /* Main workspace container */
+  main {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 24px 28px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .alert-bar {
+    display: none;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--err) 10%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--err) 35%, transparent);
+    color: var(--err);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .alert-bar.show {
+    display: block;
+  }
+
+  /* Primary asymmetric stage: Wind Observatory + Atmospheric Instrument Stack */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(340px, 43%) minmax(0, 57%);
+    gap: 22px;
+    align-items: stretch;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    min-width: 0;
+  }
+
+  /* Left: Wind Vane Instrument */
+  .wind-panel {
+    padding: 24px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+  }
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .panel-header h1 {
+    font-family: var(--font-display);
+    font-size: 1.625rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: var(--text);
+  }
+
+  .panel-header h2 {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .panel-note {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compass-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 4px 0;
+  }
+
+  .compass-svg {
+    width: 100%;
+    max-width: 288px;
+    height: auto;
+    display: block;
+  }
+
+  .vane-pointer {
+    transform-origin: 150px 150px;
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .wind-readout {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .wind-primary {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3.2vw, 2.65rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .wind-primary .deg {
+    color: var(--wind);
+    font-weight: 600;
+    margin-left: 8px;
+  }
+
+  .wind-caption {
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  /* Hairline-divided 4-sensor strip (no nested card boxes) */
+  .reed-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    gap: 0;
+  }
+
+  .reed-cell {
+    padding: 4px 10px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .reed-cell:first-child {
+    padding-left: 0;
+  }
+
+  .reed-cell:last-child {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  .reed-name {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .reed-state {
+    font-family: var(--font-display);
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .reed-cell.active .reed-name,
+  .reed-cell.active .reed-state {
+    color: var(--wind);
+  }
+
+  .reed-pin {
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  /* Right: 3-Row Atmospheric Instrument Stack */
+  .atmos-panel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .metric-row {
+    padding: 22px 26px;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: minmax(190px, 1.1fr) minmax(130px, 0.85fr) minmax(140px, 0.95fr);
+    align-items: center;
+    gap: 18px;
+    flex: 1;
+  }
+
+  .metric-row:last-child {
+    border-bottom: none;
+  }
+
+  .metric-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .metric-label {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .metric-swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .metric-value {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3.1vw, 2.75rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .metric-unit {
+    font-size: var(--text-lg);
+    font-weight: 500;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .metric-sub {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-stats dt {
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  .metric-stats dd {
+    font-family: var(--font-display);
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .spark-wrap {
+    width: 100%;
+    height: 62px;
+  }
+
+  .spark-wrap canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Telemetry summary ribbon */
+  .telemetry-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 16px 24px;
+    gap: 16px;
+  }
+
+  .strip-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-right: 1px solid var(--border);
+    padding-right: 16px;
+  }
+
+  .strip-item:last-child {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  .strip-label {
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  .strip-val {
+    font-family: var(--font-display);
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .strip-sub {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .strip-val.state-ok { color: var(--ok); }
+  .strip-val.state-warn { color: var(--warn); }
+  .strip-val.state-err { color: var(--err); }
+
+  .interval-track {
+    margin-top: 6px;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    overflow: hidden;
+  }
+
+  .interval-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--ok);
+    transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .qnh-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .qnh-inline input {
+    width: 84px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Analytical Charts */
+  .charts-section {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+  }
+
+  .chart-panel {
+    padding: 22px 24px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .chart-legend {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  .legend-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .legend-line {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .chart-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 270px;
+  }
+
+  .chart-canvas-wrap canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+
+  .chart-tooltip {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: var(--text-sm);
+    color: var(--text);
+    box-shadow: 0 8px 24px rgba(15, 29, 44, 0.14);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    z-index: 10;
+    transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .chart-tooltip.visible {
+    opacity: 1;
+  }
+
+  /* Observation Log Table */
+  .log-panel {
+    padding: 22px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-base);
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead th {
+    text-align: left;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--muted);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  tbody tr:hover {
+    background: var(--surface-subtle);
+  }
+
+  .num {
+    text-align: right;
+  }
+
+  .status-text-ok {
+    color: var(--ok);
+    font-weight: 600;
+  }
+
+  .status-text-muted {
+    color: var(--muted);
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  .refresh-link {
+    appearance: none;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .refresh-link:hover {
+    text-decoration: underline;
+  }
+
+  /* Responsive breakpoints */
+  @media (max-width: 1100px) {
+    .stage {
+      grid-template-columns: 1fr;
+    }
+    .charts-section {
+      grid-template-columns: 1fr;
+    }
+    .telemetry-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .strip-item:nth-child(2) {
+      border-right: none;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .topbar-inner {
+      padding: 12px 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand-meta {
+      display: none;
+    }
+    .toolbar {
+      width: 100%;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    main {
+      padding: 16px 16px 36px;
+      gap: 16px;
+    }
+    .wind-panel,
+    .log-panel,
+    .chart-panel {
+      padding: 18px 16px;
+    }
+    .panel-header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .chart-legend {
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+    .metric-row {
+      grid-template-columns: 1fr;
+      padding: 18px 16px;
+      gap: 12px;
+    }
+    .reed-grid {
+      grid-template-columns: repeat(2, 1fr);
+      row-gap: 12px;
+    }
+    .reed-cell:nth-child(2) {
+      border-right: none;
+    }
+    .reed-cell:nth-child(3) {
+      padding-left: 0;
+    }
+    .telemetry-strip {
+      grid-template-columns: 1fr;
+      padding: 16px;
+    }
+    .strip-item {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      padding: 0 0 12px 0;
+    }
+    .strip-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-title">UMT Wind Observatory</span>
+        <span class="brand-meta" id="channelSubtitle">Channel 3621323 &middot; Campus Environmental Station</span>
+      </div>
+
+      <div class="toolbar">
+        <div class="segmented" role="group" aria-label="Observation window">
+          <button type="button" data-range="20" aria-pressed="false">20</button>
+          <button type="button" data-range="60" aria-pressed="true">60</button>
+          <button type="button" data-range="120" aria-pressed="false">120</button>
+          <button type="button" data-range="300" aria-pressed="false">300</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Color theme">
+          <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+        </div>
+
+        <button type="button" id="exportBtn" class="btn-primary">Export CSV</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="alertBar" class="alert-bar" role="status"></div>
+
+    <section class="stage" aria-label="Current station conditions">
+      <!-- Left: Compass & Wind Direction Observatory -->
+      <article class="panel wind-panel">
+        <div class="panel-header">
+          <h1>Wind direction vane</h1>
+          <span class="panel-note" id="windFreshness">Waiting for feed</span>
+        </div>
+
+        <div class="compass-stage">
+          <svg class="compass-svg" viewBox="0 0 300 300" role="img" aria-label="Wind direction compass rose">
+            <!-- Outer graduated dial -->
+            <circle cx="150" cy="150" r="134" fill="var(--compass-face)" stroke="var(--compass-ring)" stroke-width="1.5" />
+            <circle cx="150" cy="150" r="102" fill="none" stroke="var(--compass-subring)" stroke-width="1" stroke-dasharray="2 5" />
+            <circle cx="150" cy="150" r="62" fill="none" stroke="var(--compass-subring)" stroke-width="1" />
+
+            <!-- Degree ticks generated cleanly by script -->
+            <g id="compassTicks"></g>
+
+            <!-- Prevailing wind frequency petals -->
+            <g id="windRosePetals"></g>
+
+            <!-- Cardinal & intercardinal labels -->
+            <text x="150" y="38" text-anchor="middle" fill="var(--wind)" font-family="Archivo, sans-serif" font-size="18" font-weight="700">N</text>
+            <text x="266" y="156" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="16" font-weight="700">E</text>
+            <text x="150" y="274" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="16" font-weight="700">S</text>
+            <text x="34" y="156" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="16" font-weight="700">W</text>
+
+            <text x="228" y="76" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600">NE</text>
+            <text x="228" y="232" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600">SE</text>
+            <text x="72" y="232" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600">SW</text>
+            <text x="72" y="76" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600">NW</text>
+
+            <!-- Aerodynamic wind vane needle -->
+            <g id="vanePointer" class="vane-pointer" style="opacity: 0.28; transform: rotate(0deg);">
+              <polygon points="150,48 161,150 150,136 139,150" fill="var(--wind)" />
+              <polygon points="150,242 157,150 150,162 143,150" fill="var(--border-strong)" />
+              <circle cx="150" cy="150" r="9" fill="var(--surface)" stroke="var(--wind)" stroke-width="3" />
+            </g>
+          </svg>
+
+          <div class="wind-readout">
+            <div class="wind-primary">
+              <span id="windDirectionLabel">Calm</span><span class="deg" id="windDegreeLabel">--&deg;</span>
+            </div>
+            <div class="wind-caption" id="windCaption">No magnetic reed switch triggered in latest sample</div>
+          </div>
+        </div>
+
+        <div class="reed-grid" aria-label="Cardinal reed switch states">
+          <div class="reed-cell" id="reedN">
+            <span class="reed-name">North</span>
+            <span class="reed-state" id="reedNVal">Open</span>
+            <span class="reed-pin">GP19 &middot; F6</span>
+          </div>
+          <div class="reed-cell" id="reedE">
+            <span class="reed-name">East</span>
+            <span class="reed-state" id="reedEVal">Open</span>
+            <span class="reed-pin">GP17 &middot; F7</span>
+          </div>
+          <div class="reed-cell" id="reedS">
+            <span class="reed-name">South</span>
+            <span class="reed-state" id="reedSVal">Open</span>
+            <span class="reed-pin">GP12 &middot; F4</span>
+          </div>
+          <div class="reed-cell" id="reedW">
+            <span class="reed-name">West</span>
+            <span class="reed-state" id="reedWVal">Open</span>
+            <span class="reed-pin">GP13 &middot; F5</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Right: 3-Row Atmospheric Instrument Stack -->
+      <div class="panel atmos-panel">
+        <section class="metric-row" aria-label="Air temperature">
+          <div class="metric-main">
+            <span class="metric-label">
+              <span class="metric-swatch" style="background: var(--temp);"></span>
+              Air temperature
+            </span>
+            <div class="metric-value">
+              <span id="tempVal">--.-</span><span class="metric-unit">&deg;C</span>
+            </div>
+            <div class="metric-sub" id="tempSub">--.- &deg;F &middot; Heat index --.- &deg;C</div>
+          </div>
+          <dl class="metric-stats">
+            <div><dt>Min</dt><dd id="tempMin">--</dd></div>
+            <div><dt>Avg</dt><dd id="tempAvg">--</dd></div>
+            <div><dt>Max</dt><dd id="tempMax">--</dd></div>
+          </dl>
+          <div class="spark-wrap">
+            <canvas id="sparkTemp" aria-label="Temperature sparkline"></canvas>
+          </div>
+        </section>
+
+        <section class="metric-row" aria-label="Relative humidity">
+          <div class="metric-main">
+            <span class="metric-label">
+              <span class="metric-swatch" style="background: var(--hum);"></span>
+              Relative humidity
+            </span>
+            <div class="metric-value">
+              <span id="humVal">--.-</span><span class="metric-unit">%</span>
+            </div>
+            <div class="metric-sub" id="humSub">Dew point --.- &deg;C &middot; --</div>
+          </div>
+          <dl class="metric-stats">
+            <div><dt>Min</dt><dd id="humMin">--</dd></div>
+            <div><dt>Avg</dt><dd id="humAvg">--</dd></div>
+            <div><dt>Max</dt><dd id="humMax">--</dd></div>
+          </dl>
+          <div class="spark-wrap">
+            <canvas id="sparkHum" aria-label="Humidity sparkline"></canvas>
+          </div>
+        </section>
+
+        <section class="metric-row" aria-label="Barometric pressure">
+          <div class="metric-main">
+            <span class="metric-label">
+              <span class="metric-swatch" style="background: var(--press);"></span>
+              Barometric pressure
+            </span>
+            <div class="metric-value">
+              <span id="pressVal">----.-</span><span class="metric-unit">hPa</span>
+            </div>
+            <div class="metric-sub" id="pressSub">Est. altitude --.- m &middot; Steady</div>
+          </div>
+          <dl class="metric-stats">
+            <div><dt>Min</dt><dd id="pressMin">--</dd></div>
+            <div><dt>Avg</dt><dd id="pressAvg">--</dd></div>
+            <div><dt>Max</dt><dd id="pressMax">--</dd></div>
+          </dl>
+          <div class="spark-wrap">
+            <canvas id="sparkPress" aria-label="Pressure sparkline"></canvas>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Station health, interval timer & uptime strip -->
+    <section class="panel telemetry-strip" aria-label="Station health and interval timer">
+      <div class="strip-item">
+        <span class="strip-label">Next 5-min upload</span>
+        <span class="strip-val" id="intervalTimerVal">Calculating...</span>
+        <span class="strip-sub" id="lastSeenVal">Last reading: --</span>
+        <div class="interval-track" aria-hidden="true">
+          <div class="interval-fill" id="intervalFill"></div>
+        </div>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Station uptime</span>
+        <span class="strip-val" id="stationUptimeVal">--</span>
+        <span class="strip-sub" id="uptimeDetailVal">Continuous reporting streak</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Wi-Fi signal and entries</span>
+        <span class="strip-val" id="rssiVal">-- dBm</span>
+        <span class="strip-sub" id="entryCountVal">Channel 3621323</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">Sea-level QNH reference</span>
+        <span class="strip-val qnh-inline">
+          <input id="qnhInput" type="number" step="0.1" value="1013.25" aria-label="Sea-level pressure in hPa" />
+          <span>hPa</span>
+        </span>
+        <span class="strip-sub" id="hostUptimeVal">Hosted 24/7 &middot; GitHub Pages CDN</span>
+      </div>
+    </section>
+
+    <!-- Interactive Historical Charts -->
+    <section class="charts-section" aria-label="Historical sensor timelines">
+      <article class="panel chart-panel">
+        <div class="panel-header">
+          <h2>Temperature and humidity trend</h2>
+          <div class="chart-legend">
+            <span class="legend-entry"><span class="legend-line" style="background: var(--temp);"></span>Temp (&deg;C)</span>
+            <span class="legend-entry"><span class="legend-line" style="background: var(--hum);"></span>Humidity (%)</span>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="tempHumChart"></canvas>
+          <div id="tempHumTip" class="chart-tooltip"></div>
+        </div>
+      </article>
+
+      <article class="panel chart-panel">
+        <div class="panel-header">
+          <h2>Barometric pressure trend</h2>
+          <div class="chart-legend">
+            <span class="legend-entry"><span class="legend-line" style="background: var(--press);"></span>Pressure (hPa)</span>
+            <span class="panel-note" id="pressSpanNote">Standard 1013.25 hPa</span>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="pressChart"></canvas>
+          <div id="pressTip" class="chart-tooltip"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Recent Observations Table -->
+    <section class="panel log-panel" aria-label="Recent station observations">
+      <div class="panel-header">
+        <h2>Recent station observations</h2>
+        <span class="panel-note" id="logNote">Latest 12 ThingSpeak entries</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Entry</th>
+              <th>Local time</th>
+              <th class="num">Temp (&deg;C)</th>
+              <th class="num">Humidity (%)</th>
+              <th class="num">Dew point (&deg;C)</th>
+              <th class="num">Pressure (hPa)</th>
+              <th>Wind heading</th>
+              <th class="num">Wi-Fi RSSI</th>
+            </tr>
+          </thead>
+          <tbody id="obsTableBody">
+            <tr><td colspan="8" class="status-text-muted">Loading observations from ThingSpeak...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span>Raspberry Pi Pico W &middot; BMP280 (GP3/GP4) &middot; DHT22 (GP22) &middot; 4x KY-021 (GP12/13/17/19)</span>
+      <span>
+        <span id="refreshCountdown">Auto-refresh every 30 s</span> &middot;
+        <button type="button" id="manualRefresh" class="refresh-link">Refresh now</button>
+      </span>
+    </footer>
+  </main>
+
+<script>
+(() => {
+  const CHANNEL_ID = "3621323";
+  const EXPECTED_INTERVAL_SEC = 300;
+  const MAX_GAP_SEC = EXPECTED_INTERVAL_SEC * 3 + 90;
+  const REFRESH_SEC = 30;
+  const HEALTH_TTL_MS = 60_000;
+
+  const state = {
+    range: 60,
+    qnh: 1013.25,
+    channel: null,
+    feeds: [],
+    health: null,
+    healthFetchedAtMs: 0,
+    countdown: REFRESH_SEC,
+    hoverTempHumIdx: -1,
+    hoverPressIdx: -1,
+  };
+
+  function computeStationHealth(rawFeeds) {
+    if (!Array.isArray(rawFeeds) || !rawFeeds.length) {
+      return {
+        expectedIntervalSec: EXPECTED_INTERVAL_SEC,
+        measuredIntervalSec: null,
+        streakStartIso: null,
+        lastUploadIso: null,
+        streakCount: 0,
+        deliveryPct: null,
+      };
+    }
+    const timestamps = rawFeeds
+      .map((f) => (f.created_at ? Date.parse(f.created_at) : NaN))
+      .filter((t) => Number.isFinite(t))
+      .sort((a, b) => a - b);
+    if (!timestamps.length) {
+      return {
+        expectedIntervalSec: EXPECTED_INTERVAL_SEC,
+        measuredIntervalSec: null,
+        streakStartIso: null,
+        lastUploadIso: null,
+        streakCount: 0,
+        deliveryPct: null,
+      };
+    }
+    let streakIdx = timestamps.length - 1;
+    const gaps = [];
+    for (let i = timestamps.length - 1; i > 0; i--) {
+      const gapSec = (timestamps[i] - timestamps[i - 1]) / 1000;
+      if (gapSec <= MAX_GAP_SEC && gapSec >= 0) {
+        streakIdx = i - 1;
+        if (gapSec >= 15) gaps.push(gapSec);
+      } else {
+        break;
+      }
+    }
+    const startMs = timestamps[streakIdx];
+    const lastMs = timestamps[timestamps.length - 1];
+    const streakCount = timestamps.length - streakIdx;
+    let measuredIntervalSec = null;
+    if (gaps.length) {
+      const recentGaps = gaps.slice(0, 12).sort((a, b) => a - b);
+      measuredIntervalSec = Math.round(recentGaps[Math.floor(recentGaps.length / 2)]);
+    }
+    const spanSec = Math.max(0, (lastMs - startMs) / 1000);
+    const expectedCount = Math.max(1, Math.round(spanSec / EXPECTED_INTERVAL_SEC) + 1);
+    const deliveryPct = Math.min(100, Math.round((streakCount / expectedCount) * 100));
+    return {
+      expectedIntervalSec: EXPECTED_INTERVAL_SEC,
+      measuredIntervalSec,
+      streakStartIso: new Date(startMs).toISOString(),
+      lastUploadIso: new Date(lastMs).toISOString(),
+      streakCount,
+      deliveryPct,
+    };
+  }
+
+  const el = (id) => document.getElementById(id);
+
+  // Build 72 compass graduation ticks (every 5 degrees)
+  (function buildCompassTicks() {
+    const g = el("compassTicks");
+    const ns = "http://www.w3.org/2000/svg";
+    for (let deg = 0; deg < 360; deg += 5) {
+      const isMajor = deg % 45 === 0;
+      const isMedium = deg % 15 === 0;
+      const rOuter = 132;
+      const rInner = isMajor ? 120 : isMedium ? 124 : 128;
+      const rad = (deg - 90) * (Math.PI / 180);
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", (150 + Math.cos(rad) * rInner).toFixed(2));
+      line.setAttribute("y1", (150 + Math.sin(rad) * rInner).toFixed(2));
+      line.setAttribute("x2", (150 + Math.cos(rad) * rOuter).toFixed(2));
+      line.setAttribute("y2", (150 + Math.sin(rad) * rOuter).toFixed(2));
+      line.setAttribute("stroke", deg === 0 ? "var(--wind)" : isMajor ? "var(--border-strong)" : "var(--compass-ring)");
+      line.setAttribute("stroke-width", isMajor ? "2" : "1");
+      g.appendChild(line);
+    }
+  })();
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function calcAltitude(pressHpa, qnh) {
+    if (!isFinite(pressHpa) || pressHpa < 300) return null;
+    return 44330.0 * (1.0 - Math.pow(pressHpa / qnh, 0.1903));
+  }
+
+  function calcDewPoint(tempC, rh) {
+    if (!isFinite(tempC) || !isFinite(rh) || rh <= 0) return null;
+    const a = 17.625, b = 243.04;
+    const gamma = Math.log(rh / 100.0) + (a * tempC) / (b + tempC);
+    return (b * gamma) / (a - gamma);
+  }
+
+  function calcHeatIndex(tempC, rh) {
+    if (!isFinite(tempC) || !isFinite(rh)) return null;
+    if (tempC < 26 || rh < 40) return tempC;
+    const t = tempC * 9 / 5 + 32;
+    const hiF =
+      -42.379 + 2.04901523 * t + 10.14333127 * rh
+      - 0.22475541 * t * rh - 0.00683783 * t * t - 0.05481717 * rh * rh
+      + 0.00122874 * t * t * rh + 0.00085282 * t * rh * rh - 0.00000199 * t * t * rh * rh;
+    return (hiF - 32) * 5 / 9;
+  }
+
+  function comfortText(rh) {
+    if (!isFinite(rh)) return "Unavailable";
+    if (rh < 35) return "Dry air";
+    if (rh <= 60) return "Comfortable";
+    if (rh <= 75) return "Humid";
+    return "Very humid";
+  }
+
+  function rssiQuality(rssi) {
+    if (!isFinite(rssi)) return "Not reported";
+    if (rssi >= -60) return `${rssi} dBm (Strong)`;
+    if (rssi >= -72) return `${rssi} dBm (Good)`;
+    if (rssi >= -82) return `${rssi} dBm (Fair)`;
+    return `${rssi} dBm (Weak)`;
+  }
+
+  function resolveWind(n, e, s, w) {
+    const x = (e ? 1 : 0) - (w ? 1 : 0);
+    const y = (n ? 1 : 0) - (s ? 1 : 0);
+    if (x === 0 && y === 0) return { label: "Calm", short: "Calm", deg: null, active: [] };
+    let deg = Math.atan2(x, y) * (180 / Math.PI);
+    if (deg < 0) deg += 360;
+    const full = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
+    const short = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    const idx = Math.round(deg / 45) % 8;
+    const active = [n && "North", e && "East", s && "South", w && "West"].filter(Boolean);
+    return { label: full[idx], short: short[idx], deg: Math.round(deg), active };
+  }
+
+  function parseFeeds(rawFeeds) {
+    const parsed = [];
+    for (const f of rawFeeds || []) {
+      const temp = f.field1 !== null && f.field1 !== "" ? parseFloat(f.field1) : NaN;
+      const hum = f.field2 !== null && f.field2 !== "" ? parseFloat(f.field2) : NaN;
+      let press = f.field3 !== null && f.field3 !== "" ? parseFloat(f.field3) : NaN;
+      // Ignore implausible calibration spikes below 850 hPa or above 1100 hPa
+      if (!isFinite(press) || press < 850 || press > 1100) press = NaN;
+      const s = Number(f.field4) === 1 ? 1 : 0;
+      const w = Number(f.field5) === 1 ? 1 : 0;
+      const n = Number(f.field6) === 1 ? 1 : 0;
+      const e = Number(f.field7) === 1 ? 1 : 0;
+      const rssi = f.field8 !== null && f.field8 !== "" ? parseFloat(f.field8) : NaN;
+      const ts = f.created_at ? new Date(f.created_at) : new Date();
+      const wind = resolveWind(n, e, s, w);
+      parsed.push({
+        entryId: Number(f.entry_id || 0),
+        ts,
+        temp: isFinite(temp) ? temp : null,
+        hum: isFinite(hum) ? hum : null,
+        press: isFinite(press) ? press : null,
+        dew: calcDewPoint(temp, hum),
+        n, e, s, w,
+        wind,
+        rssi: isFinite(rssi) ? rssi : null,
+      });
+    }
+    return parsed;
+  }
+
+  function statsOf(nums) {
+    const valid = nums.filter((v) => v !== null && isFinite(v));
+    if (!valid.length) return null;
+    let min = Infinity, max = -Infinity, sum = 0;
+    for (const v of valid) {
+      if (v < min) min = v;
+      if (v > max) max = v;
+      sum += v;
+    }
+    return { min, avg: sum / valid.length, max };
+  }
+
+  function relativeTime(date) {
+    const diffSec = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+    if (diffSec < 60) return `${diffSec}s ago`;
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ${mins % 60}m ago`;
+    return date.toLocaleDateString();
+  }
+
+  function formatDuration(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const pad2 = (n) => String(n).padStart(2, "0");
+    if (d > 0) return `${d}d ${h}h ${pad2(m)}m`;
+    if (h > 0) return `${h}h ${pad2(m)}m ${pad2(sec)}s`;
+    return `${m}m ${pad2(sec)}s`;
+  }
+
+  function formatMmSs(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  }
+
+  function updateLiveTimers() {
+    if (!state.feeds.length) return;
+    const latest = state.feeds[state.feeds.length - 1];
+    const h = state.health || {};
+    const expectedSec = h.expectedIntervalSec || 300;
+    const nowMs = Date.now();
+    const elapsedSec = Math.max(0, (nowMs - latest.ts.getTime()) / 1000);
+    const remainSec = expectedSec - elapsedSec;
+
+    const timerEl = el("intervalTimerVal");
+    const fillEl = el("intervalFill");
+    const uptimeEl = el("stationUptimeVal");
+    const detailEl = el("uptimeDetailVal");
+
+    el("windFreshness").textContent = `Entry #${latest.entryId} · ${relativeTime(latest.ts)}`;
+    el("lastSeenVal").textContent = `Last: ${formatShortTime(latest.ts)} (${relativeTime(latest.ts)})`;
+
+    if (remainSec > 0) {
+      timerEl.textContent = `Online · in ${formatMmSs(remainSec)}`;
+      timerEl.className = "strip-val state-ok";
+      fillEl.style.width = `${Math.min(100, (elapsedSec / expectedSec) * 100).toFixed(1)}%`;
+      fillEl.style.background = "var(--ok)";
+    } else if (elapsedSec <= expectedSec + 90) {
+      timerEl.textContent = `Upload due (+${Math.round(elapsedSec - expectedSec)}s)`;
+      timerEl.className = "strip-val state-warn";
+      fillEl.style.width = "100%";
+      fillEl.style.background = "var(--warn)";
+    } else if (elapsedSec <= expectedSec * 2 + 120) {
+      timerEl.textContent = `Delayed (+${formatDuration(elapsedSec - expectedSec)})`;
+      timerEl.className = "strip-val state-warn";
+      fillEl.style.width = "100%";
+      fillEl.style.background = "var(--warn)";
+    } else {
+      timerEl.textContent = `Offline (${formatDuration(elapsedSec)} ago)`;
+      timerEl.className = "strip-val state-err";
+      fillEl.style.width = "100%";
+      fillEl.style.background = "var(--err)";
+    }
+
+    // Continuous station uptime calculation
+    const streakStartMs = h.streakStartIso ? Date.parse(h.streakStartIso) : latest.ts.getTime();
+    const isOffline = elapsedSec > expectedSec * 3 + 90;
+    const uptimeSec = isOffline
+      ? Math.max(0, (latest.ts.getTime() - streakStartMs) / 1000)
+      : Math.max(0, (nowMs - streakStartMs) / 1000);
+
+    uptimeEl.textContent = isOffline
+      ? `Stopped (${formatDuration(uptimeSec)})`
+      : formatDuration(uptimeSec);
+    uptimeEl.className = isOffline ? "strip-val state-err" : "strip-val state-ok";
+
+    const uploads = h.streakCount || 1;
+    const pct = h.deliveryPct != null ? `${h.deliveryPct}% delivery` : "";
+    const avgGap = h.measuredIntervalSec ? ` · ~${formatMmSs(h.measuredIntervalSec)} avg` : "";
+    detailEl.textContent = `${uploads} upload${uploads === 1 ? "" : "s"} · ${pct}${avgGap}`;
+
+    if (h.serverUptimeSec != null) {
+      const hostSec = h.serverUptimeSec + Math.max(0, (nowMs - state.healthFetchedAtMs) / 1000);
+      el("hostUptimeVal").textContent = `Host uptime: ${formatDuration(hostSec)}`;
+    }
+  }
+
+  function formatShortTime(date) {
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function formatTableTime(date) {
+    return date.toLocaleString([], {
+      month: "short",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  }
+
+  function renderWindRosePetals(feeds) {
+    const g = el("windRosePetals");
+    g.innerHTML = "";
+    const counts = { N: 0, NE: 0, E: 0, SE: 0, S: 0, SW: 0, W: 0, NW: 0 };
+    let maxCount = 0;
+    for (const f of feeds) {
+      if (f.wind.deg !== null) {
+        counts[f.wind.short] = (counts[f.wind.short] || 0) + 1;
+        if (counts[f.wind.short] > maxCount) maxCount = counts[f.wind.short];
+      }
+    }
+    if (maxCount === 0) return;
+
+    const dirs = [
+      ["N", 0], ["NE", 45], ["E", 90], ["SE", 135],
+      ["S", 180], ["SW", 225], ["W", 270], ["NW", 315],
+    ];
+    const ns = "http://www.w3.org/2000/svg";
+    for (const [key, deg] of dirs) {
+      const c = counts[key];
+      if (!c) continue;
+      const r = 24 + (c / maxCount) * 76;
+      const halfSpan = 16;
+      const a1 = (deg - halfSpan - 90) * (Math.PI / 180);
+      const a2 = (deg + halfSpan - 90) * (Math.PI / 180);
+      const x1 = 150 + Math.cos(a1) * r;
+      const y1 = 150 + Math.sin(a1) * r;
+      const x2 = 150 + Math.cos(a2) * r;
+      const y2 = 150 + Math.sin(a2) * r;
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", `M 150 150 L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`);
+      path.setAttribute("fill", "var(--wind-soft)");
+      path.setAttribute("stroke", "var(--wind)");
+      path.setAttribute("stroke-opacity", "0.35");
+      path.setAttribute("stroke-width", "1");
+      g.appendChild(path);
+    }
+  }
+
+  function renderSparkline(canvas, values, color, softColor) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(80, Math.floor(rect.width));
+    const h = Math.max(40, Math.floor(rect.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const pts = [];
+    values.forEach((v, i) => {
+      if (v !== null && isFinite(v)) pts.push({ i, v });
+    });
+    if (pts.length < 2) return;
+
+    let min = Math.min(...pts.map((p) => p.v));
+    let max = Math.max(...pts.map((p) => p.v));
+    const span = Math.max(max - min, 0.3);
+    min -= span * 0.15;
+    max += span * 0.15;
+
+    const xFor = (idx) => 4 + (idx / Math.max(1, values.length - 1)) * (w - 8);
+    const yFor = (v) => 6 + ((max - v) / (max - min)) * (h - 12);
+
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, softColor);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+
+    ctx.beginPath();
+    pts.forEach((p, k) => (k === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v))));
+    ctx.lineTo(xFor(pts[pts.length - 1].i), h - 2);
+    ctx.lineTo(xFor(pts[0].i), h - 2);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    pts.forEach((p, k) => (k === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v))));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+
+    const last = pts[pts.length - 1];
+    ctx.beginPath();
+    ctx.arc(xFor(last.i), yFor(last.v), 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function renderDualChart() {
+    const canvas = el("tempHumChart");
+    const tip = el("tempHumTip");
+    const feeds = state.feeds;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(200, Math.floor(rect.width));
+    const h = Math.max(180, Math.floor(rect.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = { top: 14, right: 50, bottom: 28, left: 48 };
+    const plotW = w - pad.left - pad.right;
+    const plotH = h - pad.top - pad.bottom;
+
+    const temps = feeds.map((f) => f.temp);
+    const hums = feeds.map((f) => f.hum);
+    const validT = temps.filter((v) => v !== null);
+    const validH = hums.filter((v) => v !== null);
+    if (!validT.length && !validH.length) return;
+
+    let tMin = validT.length ? Math.min(...validT) : 20;
+    let tMax = validT.length ? Math.max(...validT) : 35;
+    const tSpan = Math.max(tMax - tMin, 2);
+    tMin -= tSpan * 0.16;
+    tMax += tSpan * 0.16;
+
+    let hMin = validH.length ? Math.min(...validH) : 30;
+    let hMax = validH.length ? Math.max(...validH) : 90;
+    const hSpan = Math.max(hMax - hMin, 8);
+    hMin = Math.max(0, hMin - hSpan * 0.16);
+    hMax = Math.min(100, hMax + hSpan * 0.16);
+
+    const gridColor = cssVar("--border");
+    const muted = cssVar("--muted");
+    const tempCol = cssVar("--temp");
+    const tempSoft = cssVar("--temp-soft");
+    const humCol = cssVar("--hum");
+
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+    ctx.font = "500 13px 'IBM Plex Sans', sans-serif";
+
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const ratio = i / ticks;
+      const y = pad.top + plotH * ratio;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(w - pad.right, y);
+      ctx.stroke();
+
+      ctx.fillStyle = tempCol;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${(tMax - (tMax - tMin) * ratio).toFixed(1)}°`, pad.left - 8, y);
+
+      ctx.fillStyle = humCol;
+      ctx.textAlign = "left";
+      ctx.fillText(`${(hMax - (hMax - hMin) * ratio).toFixed(0)}%`, w - pad.right + 8, y);
+    }
+
+    const xFor = (i) => pad.left + (feeds.length <= 1 ? plotW : (i / (feeds.length - 1)) * plotW);
+    const yT = (v) => pad.top + ((tMax - v) / (tMax - tMin)) * plotH;
+    const yH = (v) => pad.top + ((hMax - v) / (hMax - hMin)) * plotH;
+
+    // Temperature area + line
+    const tPts = [];
+    temps.forEach((v, i) => { if (v !== null) tPts.push({ x: xFor(i), y: yT(v) }); });
+    if (tPts.length > 1) {
+      const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+      grad.addColorStop(0, tempSoft);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.beginPath();
+      tPts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.lineTo(tPts[tPts.length - 1].x, pad.top + plotH);
+      ctx.lineTo(tPts[0].x, pad.top + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+    if (tPts.length) {
+      ctx.beginPath();
+      tPts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.strokeStyle = tempCol;
+      ctx.lineWidth = 2.25;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+
+    // Humidity line
+    const hPts = [];
+    hums.forEach((v, i) => { if (v !== null) hPts.push({ x: xFor(i), y: yH(v) }); });
+    if (hPts.length) {
+      ctx.beginPath();
+      hPts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.strokeStyle = humCol;
+      ctx.lineWidth = 2.1;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+
+    // X-axis timestamps
+    ctx.fillStyle = muted;
+    ctx.textBaseline = "top";
+    const marks = [0, Math.floor((feeds.length - 1) / 2), feeds.length - 1];
+    marks.forEach((idx, pos) => {
+      if (idx < 0 || !feeds[idx]) return;
+      ctx.textAlign = pos === 0 ? "left" : pos === 2 ? "right" : "center";
+      ctx.fillText(formatShortTime(feeds[idx].ts), xFor(idx), pad.top + plotH + 8);
+    });
+
+    // Hover crosshair
+    const hi = state.hoverTempHumIdx;
+    if (hi >= 0 && hi < feeds.length) {
+      const f = feeds[hi];
+      const hx = xFor(hi);
+      ctx.strokeStyle = cssVar("--border-strong");
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(hx, pad.top);
+      ctx.lineTo(hx, pad.top + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (f.temp !== null) {
+        ctx.beginPath();
+        ctx.arc(hx, yT(f.temp), 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = tempCol;
+        ctx.fill();
+      }
+      if (f.hum !== null) {
+        ctx.beginPath();
+        ctx.arc(hx, yH(f.hum), 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = humCol;
+        ctx.fill();
+      }
+
+      tip.innerHTML = `<strong>${formatShortTime(f.ts)}</strong> &middot; #${f.entryId}<br>`
+        + `Temp: ${f.temp !== null ? f.temp.toFixed(2) + " °C" : "--"}<br>`
+        + `Humidity: ${f.hum !== null ? f.hum.toFixed(1) + " %" : "--"}`;
+      tip.classList.add("visible");
+      const tipX = Math.min(Math.max(hx + 12, 8), w - 175);
+      tip.style.left = `${tipX}px`;
+      tip.style.top = `14px`;
+    } else {
+      tip.classList.remove("visible");
+    }
+  }
+
+  function renderPressureChart() {
+    const canvas = el("pressChart");
+    const tip = el("pressTip");
+    const feeds = state.feeds;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(200, Math.floor(rect.width));
+    const h = Math.max(180, Math.floor(rect.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = { top: 14, right: 18, bottom: 28, left: 64 };
+    const plotW = w - pad.left - pad.right;
+    const plotH = h - pad.top - pad.bottom;
+
+    const presses = feeds.map((f) => f.press);
+    const valid = presses.filter((v) => v !== null);
+    if (!valid.length) {
+      ctx.fillStyle = cssVar("--muted");
+      ctx.font = "500 13px 'IBM Plex Sans', sans-serif";
+      ctx.fillText("Waiting for barometric pressure readings...", pad.left + 12, pad.top + plotH / 2);
+      return;
+    }
+
+    let min = Math.min(...valid);
+    let max = Math.max(...valid);
+    const span = Math.max(max - min, 1.2);
+    min -= span * 0.2;
+    max += span * 0.2;
+
+    const gridColor = cssVar("--border");
+    const muted = cssVar("--muted");
+    const pressCol = cssVar("--press");
+    const pressSoft = cssVar("--press-soft");
+
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+    ctx.font = "500 13px 'IBM Plex Sans', sans-serif";
+
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const ratio = i / ticks;
+      const y = pad.top + plotH * ratio;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(w - pad.right, y);
+      ctx.stroke();
+
+      ctx.fillStyle = muted;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText((max - (max - min) * ratio).toFixed(1), pad.left - 10, y);
+    }
+
+    const xFor = (i) => pad.left + (feeds.length <= 1 ? plotW : (i / (feeds.length - 1)) * plotW);
+    const yFor = (v) => pad.top + ((max - v) / (max - min)) * plotH;
+
+    // Reference QNH dashed line if within plot bounds
+    if (state.qnh >= min && state.qnh <= max) {
+      const yQnh = yFor(state.qnh);
+      ctx.strokeStyle = cssVar("--border-strong");
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, yQnh);
+      ctx.lineTo(w - pad.right, yQnh);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const pts = [];
+    presses.forEach((v, i) => { if (v !== null) pts.push({ x: xFor(i), y: yFor(v) }); });
+    if (pts.length > 1) {
+      const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+      grad.addColorStop(0, pressSoft);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.beginPath();
+      pts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.lineTo(pts[pts.length - 1].x, pad.top + plotH);
+      ctx.lineTo(pts[0].x, pad.top + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+    if (pts.length) {
+      ctx.beginPath();
+      pts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.strokeStyle = pressCol;
+      ctx.lineWidth = 2.25;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = muted;
+    ctx.textBaseline = "top";
+    const marks = [0, Math.floor((feeds.length - 1) / 2), feeds.length - 1];
+    marks.forEach((idx, pos) => {
+      if (idx < 0 || !feeds[idx]) return;
+      ctx.textAlign = pos === 0 ? "left" : pos === 2 ? "right" : "center";
+      ctx.fillText(formatShortTime(feeds[idx].ts), xFor(idx), pad.top + plotH + 8);
+    });
+
+    const hi = state.hoverPressIdx;
+    if (hi >= 0 && hi < feeds.length) {
+      const f = feeds[hi];
+      const hx = xFor(hi);
+      ctx.strokeStyle = cssVar("--border-strong");
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(hx, pad.top);
+      ctx.lineTo(hx, pad.top + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (f.press !== null) {
+        ctx.beginPath();
+        ctx.arc(hx, yFor(f.press), 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = pressCol;
+        ctx.fill();
+      }
+
+      const alt = f.press !== null ? calcAltitude(f.press, state.qnh) : null;
+      tip.innerHTML = `<strong>${formatShortTime(f.ts)}</strong> &middot; #${f.entryId}<br>`
+        + `Pressure: ${f.press !== null ? f.press.toFixed(2) + " hPa" : "--"}<br>`
+        + `Est. altitude: ${alt !== null ? alt.toFixed(1) + " m" : "--"}`;
+      tip.classList.add("visible");
+      const tipX = Math.min(Math.max(hx + 12, 8), w - 185);
+      tip.style.left = `${tipX}px`;
+      tip.style.top = `14px`;
+    } else {
+      tip.classList.remove("visible");
+    }
+  }
+
+  function renderAll() {
+    const feeds = state.feeds;
+    if (!feeds.length) return;
+
+    const latest = feeds[feeds.length - 1];
+    const latestPress = [...feeds].reverse().find((f) => f.press !== null);
+    const latestRssi = [...feeds].reverse().find((f) => f.rssi !== null);
+
+    // Channel subtitle
+    if (state.channel) {
+      el("channelSubtitle").textContent = `Channel ${state.channel.id} · ${state.channel.name || "Environmental Station"}`;
+    }
+
+    // Wind observatory
+    const w = latest.wind;
+    el("windFreshness").textContent = `Entry #${latest.entryId} · ${relativeTime(latest.ts)}`;
+    const pointer = el("vanePointer");
+    if (w.deg !== null) {
+      el("windDirectionLabel").textContent = w.label;
+      el("windDegreeLabel").textContent = `${w.deg}°`;
+      el("windCaption").textContent = `Active switch: ${w.active.join(" + ")}`;
+      pointer.style.opacity = "1";
+      pointer.style.transform = `rotate(${w.deg}deg)`;
+    } else {
+      el("windDirectionLabel").textContent = "Calm";
+      el("windDegreeLabel").textContent = "--°";
+      el("windCaption").textContent = "No magnetic reed switch triggered in latest sample";
+      pointer.style.opacity = "0.28";
+    }
+
+    const setReed = (cellId, valId, on) => {
+      el(cellId).classList.toggle("active", !!on);
+      el(valId).textContent = on ? "Triggered" : "Open";
+    };
+    setReed("reedN", "reedNVal", latest.n);
+    setReed("reedE", "reedEVal", latest.e);
+    setReed("reedS", "reedSVal", latest.s);
+    setReed("reedW", "reedWVal", latest.w);
+    renderWindRosePetals(feeds);
+
+    // Temperature
+    if (latest.temp !== null) {
+      el("tempVal").textContent = latest.temp.toFixed(1);
+      const tf = (latest.temp * 9 / 5 + 32).toFixed(1);
+      const hi = calcHeatIndex(latest.temp, latest.hum);
+      el("tempSub").textContent = `${tf} °F · Feels like ${hi !== null ? hi.toFixed(1) : "--"} °C`;
+    }
+    const tStats = statsOf(feeds.map((f) => f.temp));
+    if (tStats) {
+      el("tempMin").textContent = `${tStats.min.toFixed(1)}°`;
+      el("tempAvg").textContent = `${tStats.avg.toFixed(1)}°`;
+      el("tempMax").textContent = `${tStats.max.toFixed(1)}°`;
+    }
+
+    // Humidity
+    if (latest.hum !== null) {
+      el("humVal").textContent = latest.hum.toFixed(1);
+      el("humSub").textContent = `Dew point ${latest.dew !== null ? latest.dew.toFixed(1) : "--"} °C · ${comfortText(latest.hum)}`;
+    }
+    const hStats = statsOf(feeds.map((f) => f.hum));
+    if (hStats) {
+      el("humMin").textContent = `${hStats.min.toFixed(1)}%`;
+      el("humAvg").textContent = `${hStats.avg.toFixed(1)}%`;
+      el("humMax").textContent = `${hStats.max.toFixed(1)}%`;
+    }
+
+    // Pressure
+    const pVal = latestPress ? latestPress.press : null;
+    if (pVal !== null) {
+      el("pressVal").textContent = pVal.toFixed(1);
+      const alt = calcAltitude(pVal, state.qnh);
+      const validP = feeds.map((f) => f.press).filter((v) => v !== null);
+      let tendency = "Steady";
+      if (validP.length >= 4) {
+        const delta = validP[validP.length - 1] - validP[Math.max(0, validP.length - 6)];
+        if (delta > 0.25) tendency = `Rising (+${delta.toFixed(2)} hPa)`;
+        else if (delta < -0.25) tendency = `Falling (${delta.toFixed(2)} hPa)`;
+      }
+      el("pressSub").textContent = `Est. altitude ${alt !== null ? alt.toFixed(1) : "--"} m · ${tendency}`;
+    }
+    const pStats = statsOf(feeds.map((f) => f.press));
+    if (pStats) {
+      el("pressMin").textContent = pStats.min.toFixed(1);
+      el("pressAvg").textContent = pStats.avg.toFixed(1);
+      el("pressMax").textContent = pStats.max.toFixed(1);
+    }
+
+    // Telemetry strip
+    el("rssiVal").textContent = latestRssi ? rssiQuality(latestRssi.rssi) : "Not reported";
+    el("entryCountVal").textContent = `Entry #${latest.entryId} · ${feeds.length} pts loaded`;
+    el("pressSpanNote").textContent = `Ref ${state.qnh.toFixed(2)} hPa`;
+    updateLiveTimers();
+
+    // Sparklines & full charts
+    renderSparkline(el("sparkTemp"), feeds.map((f) => f.temp), cssVar("--temp"), cssVar("--temp-soft"));
+    renderSparkline(el("sparkHum"), feeds.map((f) => f.hum), cssVar("--hum"), cssVar("--hum-soft"));
+    renderSparkline(el("sparkPress"), feeds.map((f) => f.press), cssVar("--press"), cssVar("--press-soft"));
+    renderDualChart();
+    renderPressureChart();
+
+    // Recent observations table (latest 12 newest-first)
+    const recent = feeds.slice(-12).reverse();
+    el("obsTableBody").innerHTML = recent.map((f) => {
+      const windCls = f.wind.deg !== null ? "status-text-ok" : "status-text-muted";
+      const windTxt = f.wind.deg !== null ? `${f.wind.label} (${f.wind.deg}°)` : "Calm";
+      return `<tr>
+        <td>#${f.entryId}</td>
+        <td>${formatTableTime(f.ts)}</td>
+        <td class="num">${f.temp !== null ? f.temp.toFixed(2) : "--"}</td>
+        <td class="num">${f.hum !== null ? f.hum.toFixed(1) : "--"}</td>
+        <td class="num">${f.dew !== null ? f.dew.toFixed(1) : "--"}</td>
+        <td class="num">${f.press !== null ? f.press.toFixed(2) : "--"}</td>
+        <td class="${windCls}">${windTxt}</td>
+        <td class="num">${f.rssi !== null ? `${f.rssi} dBm` : "--"}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  function showAlert(msg) {
+    const bar = el("alertBar");
+    if (!msg) {
+      bar.classList.remove("show");
+      bar.textContent = "";
+    } else {
+      bar.textContent = msg;
+      bar.classList.add("show");
+    }
+  }
+
+  async function loadFeeds() {
+    try {
+      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=${state.range}`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`ThingSpeak HTTP ${res.status}`);
+      const data = await res.json();
+      state.channel = data.channel || { id: CHANNEL_ID, name: "Wind Direction Sensor" };
+      state.feeds = parseFeeds(data.feeds);
+
+      const nowMs = Date.now();
+      if (!state.health || nowMs - state.healthFetchedAtMs >= HEALTH_TTL_MS) {
+        // Fetch 7-day history in parallel for accurate multi-day continuous uptime
+        fetch(`https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=2100`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((longData) => {
+            if (longData && Array.isArray(longData.feeds)) {
+              state.health = computeStationHealth(longData.feeds);
+              state.healthFetchedAtMs = Date.now();
+              updateLiveTimers();
+            }
+          })
+          .catch(() => {});
+        if (!state.health) {
+          state.health = computeStationHealth(data.feeds);
+          state.healthFetchedAtMs = nowMs;
+        }
+      } else if (Array.isArray(data.feeds) && data.feeds.length) {
+        const newestIso = data.feeds[data.feeds.length - 1].created_at;
+        if (newestIso && (!state.health.lastUploadIso || Date.parse(newestIso) > Date.parse(state.health.lastUploadIso))) {
+          const gap = state.health.lastUploadIso ? (Date.parse(newestIso) - Date.parse(state.health.lastUploadIso)) / 1000 : Infinity;
+          if (gap <= MAX_GAP_SEC && state.health.streakStartIso) {
+            state.health.lastUploadIso = newestIso;
+            state.health.streakCount += 1;
+          } else {
+            state.health = computeStationHealth(data.feeds);
+          }
+        }
+      }
+
+      state.countdown = REFRESH_SEC;
+      showAlert("");
+      renderAll();
+    } catch (err) {
+      showAlert(`Unable to refresh station feed: ${err.message}`);
+    }
+  }
+
+  // Hover interactivity on charts
+  function bindChartHover(canvasId, padLeft, padRight, key) {
+    const canvas = el(canvasId);
+    canvas.addEventListener("mousemove", (ev) => {
+      if (!state.feeds.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = ev.clientX - rect.left;
+      const plotW = rect.width - padLeft - padRight;
+      const ratio = Math.min(1, Math.max(0, (x - padLeft) / Math.max(1, plotW)));
+      const idx = Math.round(ratio * (state.feeds.length - 1));
+      if (state[key] !== idx) {
+        state[key] = idx;
+        if (key === "hoverTempHumIdx") renderDualChart();
+        else renderPressureChart();
+      }
+    });
+    canvas.addEventListener("mouseleave", () => {
+      state[key] = -1;
+      if (key === "hoverTempHumIdx") renderDualChart();
+      else renderPressureChart();
+    });
+  }
+
+  bindChartHover("tempHumChart", 48, 50, "hoverTempHumIdx");
+  bindChartHover("pressChart", 64, 18, "hoverPressIdx");
+
+  // Range segmented control
+  document.querySelectorAll("[data-range]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.range = Number(btn.dataset.range);
+      document.querySelectorAll("[data-range]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b === btn))
+      );
+      loadFeeds();
+    });
+  });
+
+  // Theme segmented control
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("umt-obs-theme", theme);
+    document.querySelectorAll("[data-theme-choice]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.themeChoice === theme))
+    );
+    requestAnimationFrame(renderAll);
+  }
+
+  const savedTheme = localStorage.getItem("umt-obs-theme");
+  if (savedTheme === "dark" || savedTheme === "light") {
+    applyTheme(savedTheme);
+  }
+
+  document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
+    btn.addEventListener("click", () => applyTheme(btn.dataset.themeChoice));
+  });
+
+  // QNH calibration input
+  el("qnhInput").addEventListener("change", (e) => {
+    const v = parseFloat(e.target.value);
+    if (isFinite(v) && v >= 900 && v <= 1080) {
+      state.qnh = v;
+      renderAll();
+    }
+  });
+
+  // CSV export
+  el("exportBtn").addEventListener("click", () => {
+    if (!state.feeds.length) return;
+    const rows = ["entry_id,timestamp,temp_c,humidity_pct,dew_point_c,press_hpa,wind_dir,wind_deg,north,east,south,west,rssi_dbm"];
+    for (const f of state.feeds) {
+      rows.push([
+        f.entryId,
+        f.ts.toISOString(),
+        f.temp !== null ? f.temp.toFixed(2) : "",
+        f.hum !== null ? f.hum.toFixed(1) : "",
+        f.dew !== null ? f.dew.toFixed(1) : "",
+        f.press !== null ? f.press.toFixed(2) : "",
+        f.wind.label,
+        f.wind.deg !== null ? f.wind.deg : "",
+        f.n, f.e, f.s, f.w,
+        f.rssi !== null ? f.rssi : "",
+      ].join(","));
+    }
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `umt-wind-station-${Date.now()}.csv`;
+    a.click();
+  });
+
+  el("manualRefresh").addEventListener("click", () => loadFeeds());
+
+  window.addEventListener("resize", () => renderAll());
+
+  setInterval(() => {
+    state.countdown = Math.max(0, state.countdown - 1);
+    el("refreshCountdown").textContent = `Next poll in ${state.countdown} s`;
+    updateLiveTimers();
+    if (state.countdown === 0) {
+      loadFeeds();
+    }
+  }, 1000);
+
+  loadFeeds();
+})();
+</script>
+</body>
+</html>
