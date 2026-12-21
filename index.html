@@ -4,71 +4,98 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>UMT Wind &amp; Weather Observatory</title>
+<meta name="description" content="Live environmental telemetry and wind direction observatory for Universiti Malaysia Terengganu (UMT) powered by Raspberry Pi Pico W, BMP280, DHT22, and 4x KY-021 reed switches." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230f1d2c'/%3E%3Cpolygon points='16,5 21,17 16,14.5 11,17' fill='%232dd4bf'/%3E%3Cpolygon points='16,27 19.5,17 16,19 12.5,17' fill='%2394a3b8'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <style>
   :root {
-    --bg: #f3f6f9;
+    --bg: #eff4f8;
+    --bg-wash-a: rgba(15, 118, 110, 0.08);
+    --bg-wash-b: rgba(14, 107, 168, 0.09);
     --surface: #ffffff;
-    --surface-subtle: #edf2f6;
-    --surface-hover: #e5edf3;
-    --border: rgba(15, 29, 44, 0.1);
-    --border-strong: rgba(15, 29, 44, 0.18);
-    --text: #0f1d2c;
-    --muted: #4b5d70;
-    --accent: #0e6ba8;
-    --accent-soft: rgba(14, 107, 168, 0.11);
-    --wind: #0f766e;
-    --wind-soft: rgba(15, 118, 110, 0.14);
+    --surface-elevated: rgba(255, 255, 255, 0.88);
+    --surface-subtle: #eaf0f5;
+    --surface-hover: #e1eaf1;
+    --border: rgba(15, 29, 44, 0.09);
+    --border-strong: rgba(15, 29, 44, 0.17);
+    --inner-highlight: rgba(255, 255, 255, 0.8);
+    --text: #0d1b2a;
+    --text-secondary: #2c4157;
+    --muted: #516478;
+    --accent: #0b66a3;
+    --accent-soft: rgba(11, 102, 163, 0.11);
+    --wind: #0d7a72;
+    --wind-soft: rgba(13, 122, 114, 0.14);
+    --wind-glow: rgba(13, 122, 114, 0.24);
     --temp: #c2410c;
-    --temp-soft: rgba(194, 65, 12, 0.12);
-    --hum: #0891b2;
-    --hum-soft: rgba(8, 145, 178, 0.12);
-    --press: #0e6ba8;
-    --press-soft: rgba(14, 107, 168, 0.12);
-    --ok: #0f766e;
+    --temp-soft: rgba(194, 65, 12, 0.13);
+    --hum: #0284c7;
+    --hum-soft: rgba(2, 132, 199, 0.12);
+    --press: #0b66a3;
+    --press-soft: rgba(11, 102, 163, 0.12);
+    --ok: #0d7a72;
+    --ok-soft: rgba(13, 122, 114, 0.12);
     --warn: #b45309;
+    --warn-soft: rgba(180, 83, 9, 0.12);
     --err: #b91c1c;
-    --compass-face: #f8fafc;
-    --compass-ring: rgba(15, 29, 44, 0.14);
+    --err-soft: rgba(185, 28, 28, 0.12);
+    --compass-face: #f6f9fc;
+    --compass-face-inner: #ffffff;
+    --compass-ring: rgba(15, 29, 44, 0.15);
     --compass-subring: rgba(15, 29, 44, 0.08);
-    --shadow-sm: 0 1px 2px rgba(15, 29, 44, 0.04), 0 8px 24px rgba(15, 29, 44, 0.04);
+    --shadow-sm: 0 1px 2px rgba(13, 27, 42, 0.04), 0 6px 20px rgba(13, 27, 42, 0.045);
+    --shadow-md: 0 2px 6px rgba(13, 27, 42, 0.05), 0 16px 36px rgba(13, 27, 42, 0.065);
     --font-display: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-body: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --text-lg: 1.25rem;     /* 20px (1.33x body) */
-    --text-base: 0.9375rem; /* 15px */
-    --text-sm: 0.8125rem;   /* 13px */
-    --radius: 16px;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --text-lg: 1.1875rem;
+    --text-base: 0.9375rem;
+    --text-sm: 0.8125rem;
+    --text-xs: 0.75rem;
+    --radius: 18px;
     --radius-sm: 10px;
+    --radius-xs: 7px;
   }
 
   html[data-theme="dark"] {
-    --bg: #0b131b;
-    --surface: #111c27;
-    --surface-subtle: #172534;
-    --surface-hover: #1e3043;
-    --border: rgba(226, 238, 248, 0.1);
-    --border-strong: rgba(226, 238, 248, 0.2);
-    --text: #eef4f9;
-    --muted: #98adbf;
+    --bg: #08111a;
+    --bg-wash-a: rgba(45, 212, 191, 0.085);
+    --bg-wash-b: rgba(56, 189, 248, 0.08);
+    --surface: #0f1b27;
+    --surface-elevated: rgba(15, 27, 39, 0.84);
+    --surface-subtle: #152434;
+    --surface-hover: #1c2f43;
+    --border: rgba(218, 234, 248, 0.09);
+    --border-strong: rgba(218, 234, 248, 0.18);
+    --inner-highlight: rgba(255, 255, 255, 0.035);
+    --text: #edf4fa;
+    --text-secondary: #c5d5e3;
+    --muted: #8ea5ba;
     --accent: #38bdf8;
     --accent-soft: rgba(56, 189, 248, 0.14);
     --wind: #2dd4bf;
     --wind-soft: rgba(45, 212, 191, 0.16);
+    --wind-glow: rgba(45, 212, 191, 0.3);
     --temp: #fb923c;
     --temp-soft: rgba(251, 146, 60, 0.15);
-    --hum: #22d3ee;
-    --hum-soft: rgba(34, 211, 238, 0.15);
+    --hum: #38bdf8;
+    --hum-soft: rgba(56, 189, 248, 0.14);
     --press: #60a5fa;
     --press-soft: rgba(96, 165, 250, 0.15);
     --ok: #2dd4bf;
+    --ok-soft: rgba(45, 212, 191, 0.14);
     --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.14);
     --err: #f87171;
-    --compass-face: #0d1721;
-    --compass-ring: rgba(226, 238, 248, 0.16);
-    --compass-subring: rgba(226, 238, 248, 0.08);
-    --shadow-sm: 0 2px 16px rgba(0, 0, 0, 0.28);
+    --err-soft: rgba(248, 113, 113, 0.14);
+    --compass-face: #0b1622;
+    --compass-face-inner: #102030;
+    --compass-ring: rgba(218, 234, 248, 0.16);
+    --compass-subring: rgba(218, 234, 248, 0.08);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.34), 0 20px 44px rgba(0, 0, 0, 0.28);
   }
 
   * {
@@ -82,56 +109,189 @@
   }
 
   body {
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse 68% 42% at 12% -6%, var(--bg-wash-a), transparent 72%),
+      radial-gradient(ellipse 58% 38% at 92% -4%, var(--bg-wash-b), transparent 72%);
+    background-attachment: fixed;
     color: var(--text);
     font-family: var(--font-body);
     font-size: var(--text-base);
     line-height: 1.5;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
-    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-                color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                color 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* Sticky compact single-line masthead */
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--wind) 24%, transparent);
+    color: var(--text);
+  }
+
+  input {
+    caret-color: var(--accent);
+  }
+
+  a, button.refresh-link {
+    text-underline-offset: 3px;
+  }
+
+  html {
+    scrollbar-color: var(--border-strong) transparent;
+    scrollbar-width: thin;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+    background-clip: padding-box;
+  }
+
+  /* Sticky compact masthead */
   .topbar {
     position: sticky;
     top: 0;
     z-index: 40;
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--border);
   }
 
   .topbar-inner {
-    max-width: 1360px;
+    max-width: 1380px;
     margin: 0 auto;
-    padding: 14px 28px;
+    padding: 13px 28px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    gap: 18px;
   }
 
   .brand {
     display: flex;
-    align-items: baseline;
-    gap: 14px;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-sm);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .brand-mark svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     min-width: 0;
   }
 
   .brand-title {
     font-family: var(--font-display);
-    font-size: 1.375rem;
+    font-size: 1.25rem;
     font-weight: 700;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
     color: var(--text);
     white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  .live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    background: var(--surface-subtle);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+    transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+  }
+
+  .live-chip .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .live-chip.ok {
+    background: var(--ok-soft);
+    color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 24%, transparent);
+  }
+
+  .live-chip.ok .dot {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent);
+    animation: livePulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .live-chip.warn {
+    background: var(--warn-soft);
+    color: var(--warn);
+    border-color: color-mix(in srgb, var(--warn) 26%, transparent);
+  }
+
+  .live-chip.err {
+    background: var(--err-soft);
+    color: var(--err);
+    border-color: color-mix(in srgb, var(--err) 26%, transparent);
+  }
+
+  @keyframes livePulse {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); }
+    70% { box-shadow: 0 0 0 6px rgba(0, 0, 0, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
   }
 
   .brand-meta {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
@@ -141,7 +301,7 @@
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     flex-shrink: 0;
   }
 
@@ -152,6 +312,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     padding: 3px;
+    gap: 2px;
   }
 
   .segmented button {
@@ -160,13 +321,18 @@
     background: transparent;
     color: var(--muted);
     font-family: var(--font-body);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: 600;
-    padding: 6px 11px;
-    border-radius: 7px;
+    padding: 6px 10px;
+    border-radius: var(--radius-xs);
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
     transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-                color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+                color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 150ms ease;
   }
 
   .segmented button:hover {
@@ -176,7 +342,44 @@
   .segmented button[aria-pressed="true"] {
     background: var(--surface);
     color: var(--text);
-    box-shadow: 0 1px 2px rgba(15, 29, 44, 0.08);
+    box-shadow: 0 1px 2px rgba(13, 27, 42, 0.08), 0 0 0 1px var(--border);
+  }
+
+  .icon-btn {
+    appearance: none;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 140ms ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--surface-subtle);
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.96);
+  }
+
+  .icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .icon-btn.spinning svg {
+    animation: spin 0.75s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
   }
 
   .btn-primary {
@@ -185,71 +388,90 @@
     background: var(--accent);
     color: #ffffff;
     font-family: var(--font-body);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: 600;
-    padding: 8px 15px;
+    padding: 8px 14px;
     border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
-                transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 1px 2px rgba(13, 27, 42, 0.12);
+    transition: filter 150ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
   }
 
   html[data-theme="dark"] .btn-primary {
-    color: #07131e;
+    color: #06131f;
   }
 
   .btn-primary:hover {
-    opacity: 0.9;
+    filter: brightness(1.07);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 32%, transparent);
   }
 
   .btn-primary:active {
     transform: translateY(1px);
   }
 
+  .btn-primary svg {
+    width: 14px;
+    height: 14px;
+  }
+
   /* Main workspace container */
   main {
-    max-width: 1360px;
+    max-width: 1380px;
     margin: 0 auto;
-    padding: 24px 28px 48px;
+    padding: 24px 28px 52px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 20px;
   }
 
   .alert-bar {
     display: none;
+    align-items: center;
+    gap: 10px;
     padding: 12px 16px;
     border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--err) 10%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--err) 35%, transparent);
+    background: color-mix(in srgb, var(--err) 9%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--err) 30%, transparent);
     color: var(--err);
     font-size: var(--text-sm);
     font-weight: 500;
   }
 
   .alert-bar.show {
-    display: block;
+    display: flex;
   }
 
-  /* Primary asymmetric stage: Wind Observatory + Atmospheric Instrument Stack */
-  .stage {
-    display: grid;
-    grid-template-columns: minmax(340px, 43%) minmax(0, 57%);
-    gap: 22px;
-    align-items: stretch;
-  }
-
+  /* Panels */
   .panel {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-sm), inset 0 1px 0 var(--inner-highlight);
     min-width: 0;
+    transition: box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 220ms ease,
+                background-color 220ms ease;
+  }
+
+  .panel:hover {
+    border-color: var(--border-strong);
+  }
+
+  /* Primary asymmetric stage */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(350px, 42%) minmax(0, 58%);
+    gap: 20px;
+    align-items: stretch;
   }
 
   /* Left: Wind Vane Instrument */
   .wind-panel {
-    padding: 24px 26px;
+    padding: 24px 26px 22px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -265,9 +487,9 @@
 
   .panel-header h1 {
     font-family: var(--font-display);
-    font-size: 1.625rem;
+    font-size: 1.5rem;
     font-weight: 700;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
     line-height: 1.15;
     color: var(--text);
   }
@@ -281,42 +503,59 @@
   }
 
   .panel-note {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono);
   }
 
   .compass-stage {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
-    padding: 4px 0;
+    gap: 14px;
+    padding: 2px 0;
   }
 
   .compass-svg {
     width: 100%;
-    max-width: 288px;
+    max-width: 296px;
     height: auto;
     display: block;
+    filter: drop-shadow(0 8px 20px rgba(13, 27, 42, 0.06));
+  }
+
+  html[data-theme="dark"] .compass-svg {
+    filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.35));
   }
 
   .vane-pointer {
     transform-origin: 150px 150px;
-    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
-                opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .rose-petal {
+    transition: opacity 180ms ease;
+    cursor: pointer;
+  }
+
+  .rose-petal:hover {
+    fill-opacity: 0.9;
+    stroke-opacity: 0.85;
   }
 
   .wind-readout {
     text-align: center;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 6px;
   }
 
   .wind-primary {
     font-family: var(--font-display);
-    font-size: clamp(2rem, 3.2vw, 2.65rem);
+    font-size: clamp(2rem, 3.1vw, 2.5rem);
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1.05;
@@ -328,6 +567,9 @@
     color: var(--wind);
     font-weight: 600;
     margin-left: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.72em;
+    vertical-align: middle;
   }
 
   .wind-caption {
@@ -335,41 +577,79 @@
     color: var(--muted);
   }
 
-  /* Hairline-divided 4-sensor strip (no nested card boxes) */
+  .wind-prevailing {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wind-prevailing strong {
+    color: var(--wind);
+    font-weight: 600;
+  }
+
+  /* 4-sensor KY-021 reed strip */
   .reed-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     border-top: 1px solid var(--border);
-    padding-top: 16px;
-    gap: 0;
+    padding-top: 14px;
+    gap: 6px;
   }
 
   .reed-cell {
-    padding: 4px 10px;
-    border-right: 1px solid var(--border);
+    padding: 9px 10px;
+    border-radius: var(--radius-xs);
+    border: 1px solid transparent;
+    background: transparent;
     display: flex;
     flex-direction: column;
     gap: 2px;
+    transition: background-color 180ms ease, border-color 180ms ease;
   }
 
-  .reed-cell:first-child {
-    padding-left: 0;
+  .reed-cell.active {
+    background: var(--wind-soft);
+    border-color: color-mix(in srgb, var(--wind) 28%, transparent);
   }
 
-  .reed-cell:last-child {
-    border-right: none;
-    padding-right: 0;
+  .reed-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
   }
 
   .reed-name {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--muted);
   }
 
+  .reed-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--border-strong);
+    transition: background-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .reed-cell.active .reed-dot {
+    background: var(--wind);
+    box-shadow: 0 0 0 3px var(--wind-glow);
+  }
+
   .reed-state {
     font-family: var(--font-display);
-    font-size: var(--text-base);
+    font-size: 0.9rem;
     font-weight: 700;
     color: var(--text);
     font-variant-numeric: tabular-nums;
@@ -381,7 +661,8 @@
   }
 
   .reed-pin {
-    font-size: var(--text-sm);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
     color: var(--muted);
   }
 
@@ -389,16 +670,22 @@
   .atmos-panel {
     display: flex;
     flex-direction: column;
+    overflow: hidden;
   }
 
   .metric-row {
     padding: 22px 26px;
     border-bottom: 1px solid var(--border);
     display: grid;
-    grid-template-columns: minmax(190px, 1.1fr) minmax(130px, 0.85fr) minmax(140px, 0.95fr);
+    grid-template-columns: minmax(210px, 1.15fr) minmax(132px, 0.8fr) minmax(150px, 1fr);
     align-items: center;
     gap: 18px;
     flex: 1;
+    transition: background-color 180ms ease;
+  }
+
+  .metric-row:hover {
+    background: color-mix(in srgb, var(--surface-subtle) 48%, transparent);
   }
 
   .metric-row:last-child {
@@ -408,16 +695,24 @@
   .metric-main {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .metric-label-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   .metric-label {
     font-size: var(--text-sm);
     font-weight: 600;
     color: var(--muted);
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
   }
 
   .metric-swatch {
@@ -427,12 +722,47 @@
     flex-shrink: 0;
   }
 
+  .delta-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 1.5px 7px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .delta-badge svg {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+  }
+
+  .delta-badge.up {
+    background: var(--temp-soft);
+    color: var(--temp);
+  }
+
+  .delta-badge.down {
+    background: var(--hum-soft);
+    color: var(--hum);
+  }
+
+  .delta-badge.steady {
+    background: var(--surface-subtle);
+    color: var(--muted);
+  }
+
   .metric-value {
     font-family: var(--font-display);
-    font-size: clamp(2rem, 3.1vw, 2.75rem);
+    font-size: clamp(2.1rem, 3.2vw, 2.85rem);
     font-weight: 700;
     letter-spacing: -0.035em;
-    line-height: 1.05;
+    line-height: 1.02;
     font-variant-numeric: tabular-nums;
     color: var(--text);
   }
@@ -450,28 +780,72 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Humidity comfort gauge bar */
+  .comfort-meter {
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 210px;
+  }
+
+  .comfort-track {
+    position: relative;
+    height: 5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #f59e0b 0%, #10b981 40%, #0ea5e9 70%, #0369a1 100%);
+    opacity: 0.85;
+  }
+
+  .comfort-marker {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2.5px solid var(--hum);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    transition: left 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .comfort-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+
   .metric-stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    gap: 8px;
     font-variant-numeric: tabular-nums;
   }
 
+  .metric-stats div {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
   .metric-stats dt {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     color: var(--muted);
   }
 
   .metric-stats dd {
-    font-family: var(--font-display);
-    font-size: var(--text-base);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
     font-weight: 600;
     color: var(--text);
   }
 
   .spark-wrap {
     width: 100%;
-    height: 62px;
+    height: 68px;
   }
 
   .spark-wrap canvas {
@@ -484,16 +858,17 @@
   .telemetry-strip {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: 16px 24px;
-    gap: 16px;
+    padding: 18px 24px;
+    gap: 18px;
   }
 
   .strip-item {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
     border-right: 1px solid var(--border);
-    padding-right: 16px;
+    padding-right: 18px;
+    min-width: 0;
   }
 
   .strip-item:last-child {
@@ -501,23 +876,40 @@
     padding-right: 0;
   }
 
-  .strip-label {
-    font-size: var(--text-sm);
+  .strip-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+
+  .strip-head svg {
+    width: 14px;
+    height: 14px;
+    opacity: 0.85;
+    flex-shrink: 0;
   }
 
   .strip-val {
     font-family: var(--font-display);
-    font-size: var(--text-base);
-    font-weight: 600;
+    font-size: 1rem;
+    font-weight: 700;
     color: var(--text);
     font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .strip-sub {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .strip-val.state-ok { color: var(--ok); }
@@ -525,9 +917,9 @@
   .strip-val.state-err { color: var(--err); }
 
   .interval-track {
-    margin-top: 6px;
+    margin-top: 3px;
     width: 100%;
-    height: 4px;
+    height: 5px;
     border-radius: 999px;
     background: var(--surface-subtle);
     overflow: hidden;
@@ -539,8 +931,34 @@
     border-radius: 999px;
     background: var(--ok);
     transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1),
-                background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+                background-color 200ms ease;
   }
+
+  /* Signal bars */
+  .signal-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2.5px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .signal-bars span {
+    width: 3.5px;
+    border-radius: 2px;
+    background: var(--border-strong);
+    transition: background-color 200ms ease;
+  }
+
+  .signal-bars span:nth-child(1) { height: 28%; }
+  .signal-bars span:nth-child(2) { height: 52%; }
+  .signal-bars span:nth-child(3) { height: 76%; }
+  .signal-bars span:nth-child(4) { height: 100%; }
+
+  .signal-bars[data-level="4"] span { background: var(--ok); }
+  .signal-bars[data-level="3"] span:nth-child(-n+3) { background: var(--ok); }
+  .signal-bars[data-level="2"] span:nth-child(-n+2) { background: var(--warn); }
+  .signal-bars[data-level="1"] span:nth-child(1) { background: var(--err); }
 
   .qnh-inline {
     display: inline-flex;
@@ -549,23 +967,28 @@
   }
 
   .qnh-inline input {
-    width: 84px;
-    padding: 3px 8px;
-    border-radius: 6px;
+    width: 88px;
+    padding: 4px 8px;
+    border-radius: var(--radius-xs);
     border: 1px solid var(--border-strong);
     background: var(--surface-subtle);
     color: var(--text);
-    font-family: var(--font-display);
+    font-family: var(--font-mono);
     font-size: var(--text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .qnh-inline input:hover {
+    border-color: var(--accent);
   }
 
   /* Analytical Charts */
   .charts-section {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px;
+    gap: 20px;
   }
 
   .chart-panel {
@@ -578,27 +1001,34 @@
   .chart-legend {
     display: flex;
     align-items: center;
-    gap: 16px;
-    font-size: var(--text-sm);
+    gap: 14px;
+    font-size: var(--text-xs);
     color: var(--muted);
+    font-weight: 500;
   }
 
   .legend-entry {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
   }
 
   .legend-line {
     width: 14px;
     height: 3px;
-    border-radius: 2px;
+    border-radius: 999px;
+  }
+
+  .legend-dash {
+    width: 14px;
+    height: 0;
+    border-top: 2px dashed var(--border-strong);
   }
 
   .chart-canvas-wrap {
     position: relative;
     width: 100%;
-    height: 270px;
+    height: 274px;
   }
 
   .chart-canvas-wrap canvas {
@@ -606,85 +1036,356 @@
     height: 100%;
     display: block;
     cursor: crosshair;
+    touch-action: pan-y;
   }
 
   .chart-tooltip {
     position: absolute;
     pointer-events: none;
     opacity: 0;
-    background: var(--surface);
+    background: var(--surface-elevated);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border: 1px solid var(--border-strong);
     border-radius: 10px;
     padding: 9px 12px;
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
+    line-height: 1.5;
     color: var(--text);
-    box-shadow: 0 8px 24px rgba(15, 29, 44, 0.14);
+    box-shadow: var(--shadow-md);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     z-index: 10;
-    transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 130ms ease;
   }
 
   .chart-tooltip.visible {
     opacity: 1;
   }
 
-  /* Observation Log Table */
-  .log-panel {
-    padding: 22px 26px;
+  .tip-head {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tip-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .tip-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+  }
+
+  .tip-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+
+  /* Wind Timeline Strip */
+  .wind-timeline-panel {
+    padding: 18px 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .wind-strip {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 36px;
+    width: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface-subtle);
+    padding: 3px;
+  }
+
+  .wind-seg {
+    flex: 1;
+    height: 100%;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--border-strong) 45%, transparent);
+    transition: transform 140ms ease, opacity 140ms ease;
+    cursor: default;
+  }
+
+  .wind-seg.active {
+    background: var(--wind);
+  }
+
+  .wind-seg:hover {
+    transform: scaleY(1.18);
+  }
+
+  .wind-strip-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: var(--text-xs);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Derived Atmospheric & Link Diagnostics */
+  .derived-panel {
+    padding: 20px 24px 18px;
     display: flex;
     flex-direction: column;
     gap: 14px;
   }
 
+  .diag-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+  }
+
+  .diag-cell {
+    padding: 16px 18px 14px 0;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .diag-cell:nth-child(3n+2),
+  .diag-cell:nth-child(3n+3) {
+    padding-left: 18px;
+  }
+
+  .diag-cell:nth-child(3n) {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  .diag-cell:nth-last-child(-n+3) {
+    border-bottom: none;
+    padding-bottom: 4px;
+  }
+
+  .diag-label {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .diag-tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .diag-tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .diag-tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .diag-tag.err { background: var(--err-soft); color: var(--err); }
+
+  .diag-val {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+
+  .diag-sub {
+    font-size: var(--text-xs);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 1020px) {
+    .diag-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .diag-cell,
+    .diag-cell:nth-child(3n+2),
+    .diag-cell:nth-child(3n+3),
+    .diag-cell:nth-child(3n) {
+      padding: 14px 16px 14px 0;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .diag-cell:nth-child(2n) {
+      padding-left: 16px;
+      padding-right: 0;
+      border-right: none;
+    }
+    .diag-cell:nth-last-child(-n+2) {
+      border-bottom: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .diag-grid {
+      grid-template-columns: 1fr;
+    }
+    .diag-cell,
+    .diag-cell:nth-child(2n),
+    .diag-cell:nth-child(3n+2),
+    .diag-cell:nth-child(3n+3),
+    .diag-cell:nth-child(3n) {
+      padding: 12px 0;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .diag-cell:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+  }
+
+  /* Observation Log Table */
+  .log-panel {
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .log-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
   .table-scroll {
     width: 100%;
     overflow-x: auto;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
   }
 
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--text-base);
+    font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
   }
 
   thead th {
     text-align: left;
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--muted);
-    padding: 10px 12px;
+    background: var(--surface-subtle);
+    padding: 10px 14px;
     border-bottom: 1px solid var(--border-strong);
     white-space: nowrap;
+    letter-spacing: 0.01em;
   }
 
   tbody td {
-    padding: 11px 12px;
+    padding: 11px 14px;
     border-bottom: 1px solid var(--border);
     color: var(--text);
     white-space: nowrap;
+    transition: background-color 140ms ease;
   }
 
   tbody tr:last-child td {
     border-bottom: none;
   }
 
-  tbody tr:hover {
+  tbody tr:hover td {
     background: var(--surface-subtle);
+  }
+
+  tbody tr.latest-row td {
+    background: color-mix(in srgb, var(--wind) 6%, transparent);
+    font-weight: 500;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
   }
 
   .num {
     text-align: right;
+    font-family: var(--font-mono);
   }
 
-  .status-text-ok {
-    color: var(--ok);
+  .wind-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: var(--text-xs);
     font-weight: 600;
+  }
+
+  .wind-badge.active {
+    background: var(--wind-soft);
+    color: var(--wind);
+  }
+
+  .wind-badge.calm {
+    background: var(--surface-subtle);
+    color: var(--muted);
+  }
+
+  .wind-badge svg {
+    width: 11px;
+    height: 11px;
+    flex-shrink: 0;
   }
 
   .status-text-muted {
     color: var(--muted);
+    text-align: center;
+    padding: 22px 14px;
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translate(-50%, 16px);
+    background: var(--text);
+    color: var(--bg);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    padding: 9px 18px;
+    border-radius: 999px;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+    transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 
   footer {
@@ -693,10 +1394,27 @@
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding-top: 8px;
+    padding-top: 12px;
     border-top: 1px solid var(--border);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     color: var(--muted);
+  }
+
+  .footer-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .kbd {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-secondary);
   }
 
   .refresh-link {
@@ -705,7 +1423,7 @@
     background: none;
     color: var(--accent);
     font-family: var(--font-body);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: 600;
     cursor: pointer;
     padding: 0;
@@ -716,7 +1434,7 @@
   }
 
   /* Responsive breakpoints */
-  @media (max-width: 1100px) {
+  @media (max-width: 1120px) {
     .stage {
       grid-template-columns: 1fr;
     }
@@ -728,12 +1446,13 @@
     }
     .strip-item:nth-child(2) {
       border-right: none;
+      padding-right: 0;
     }
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 740px) {
     .topbar-inner {
-      padding: 12px 16px;
+      padding: 11px 16px;
       flex-wrap: wrap;
       gap: 10px;
     }
@@ -744,14 +1463,16 @@
       width: 100%;
       justify-content: space-between;
       flex-wrap: wrap;
+      gap: 8px;
     }
     main {
-      padding: 16px 16px 36px;
-      gap: 16px;
+      padding: 16px 14px 40px;
+      gap: 14px;
     }
     .wind-panel,
     .log-panel,
-    .chart-panel {
+    .chart-panel,
+    .wind-timeline-panel {
       padding: 18px 16px;
     }
     .panel-header {
@@ -761,26 +1482,20 @@
     }
     .chart-legend {
       flex-wrap: wrap;
-      gap: 10px 14px;
+      gap: 8px 12px;
     }
     .metric-row {
       grid-template-columns: 1fr;
       padding: 18px 16px;
-      gap: 12px;
+      gap: 14px;
     }
     .reed-grid {
       grid-template-columns: repeat(2, 1fr);
-      row-gap: 12px;
-    }
-    .reed-cell:nth-child(2) {
-      border-right: none;
-    }
-    .reed-cell:nth-child(3) {
-      padding-left: 0;
     }
     .telemetry-strip {
       grid-template-columns: 1fr;
       padding: 16px;
+      gap: 14px;
     }
     .strip-item {
       border-right: none;
@@ -805,24 +1520,56 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-title">UMT Wind Observatory</span>
-        <span class="brand-meta" id="channelSubtitle">Channel 3621323 &middot; Campus Environmental Station</span>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9.5" stroke="var(--compass-ring)" stroke-width="1.5"/>
+            <polygon points="12,3.5 15.8,13 12,11 8.2,13" fill="var(--wind)"/>
+            <polygon points="12,20.5 14.6,13 12,14.8 9.4,13" fill="var(--border-strong)"/>
+            <circle cx="12" cy="12" r="1.8" fill="var(--surface)" stroke="var(--wind)" stroke-width="1.3"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-row">
+            <span class="brand-title">UMT Wind Observatory</span>
+            <span class="live-chip" id="liveChip"><span class="dot"></span><span id="liveChipText">Connecting</span></span>
+          </div>
+          <span class="brand-meta" id="channelSubtitle">Channel 3621323 &middot; Campus Environmental Station</span>
+        </div>
       </div>
 
       <div class="toolbar">
         <div class="segmented" role="group" aria-label="Observation window">
-          <button type="button" data-range="20" aria-pressed="false">20</button>
-          <button type="button" data-range="60" aria-pressed="true">60</button>
-          <button type="button" data-range="120" aria-pressed="false">120</button>
-          <button type="button" data-range="300" aria-pressed="false">300</button>
+          <button type="button" data-range="20" aria-pressed="false" title="Latest 20 readings">20</button>
+          <button type="button" data-range="60" aria-pressed="true" title="Latest 60 readings">60</button>
+          <button type="button" data-range="120" aria-pressed="false" title="Latest 120 readings">120</button>
+          <button type="button" data-range="300" aria-pressed="false" title="Latest 300 readings">300</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Temperature unit">
+          <button type="button" data-unit="C" aria-pressed="true">&deg;C</button>
+          <button type="button" data-unit="F" aria-pressed="false">&deg;F</button>
         </div>
 
         <div class="segmented" role="group" aria-label="Color theme">
-          <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
-          <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+          <button type="button" data-theme-choice="light" aria-pressed="true" title="Light theme">Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme">Dark</button>
         </div>
 
-        <button type="button" id="exportBtn" class="btn-primary">Export CSV</button>
+        <button type="button" id="refreshBtn" class="icon-btn" aria-label="Refresh feed" title="Refresh now (R)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <polyline points="21 3 21 9 15 9"/>
+          </svg>
+        </button>
+
+        <button type="button" id="exportBtn" class="btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Export CSV
+        </button>
       </div>
     </div>
   </header>
@@ -839,13 +1586,26 @@
         </div>
 
         <div class="compass-stage">
-          <svg class="compass-svg" viewBox="0 0 300 300" role="img" aria-label="Wind direction compass rose">
-            <!-- Outer graduated dial -->
-            <circle cx="150" cy="150" r="134" fill="var(--compass-face)" stroke="var(--compass-ring)" stroke-width="1.5" />
-            <circle cx="150" cy="150" r="102" fill="none" stroke="var(--compass-subring)" stroke-width="1" stroke-dasharray="2 5" />
-            <circle cx="150" cy="150" r="62" fill="none" stroke="var(--compass-subring)" stroke-width="1" />
+          <svg class="compass-svg" viewBox="-24 -14 348 328" role="img" aria-label="Wind direction compass rose">
+            <defs>
+              <radialGradient id="compassGlow" cx="50%" cy="42%" r="60%">
+                <stop offset="0%" stop-color="var(--compass-face-inner)" />
+                <stop offset="100%" stop-color="var(--compass-face)" />
+              </radialGradient>
+            </defs>
 
-            <!-- Degree ticks generated cleanly by script -->
+            <!-- Outer bezel & graduated dial -->
+            <circle cx="150" cy="150" r="142" fill="none" stroke="var(--border)" stroke-width="1" />
+            <circle cx="150" cy="150" r="134" fill="url(#compassGlow)" stroke="var(--compass-ring)" stroke-width="1.5" />
+            <circle cx="150" cy="150" r="102" fill="none" stroke="var(--compass-subring)" stroke-width="1" stroke-dasharray="2.5 5.5" />
+            <circle cx="150" cy="150" r="66" fill="none" stroke="var(--compass-subring)" stroke-width="1" />
+            <circle cx="150" cy="150" r="32" fill="none" stroke="var(--compass-subring)" stroke-width="1" />
+
+            <!-- Crosshair guides -->
+            <line x1="150" y1="50" x2="150" y2="250" stroke="var(--compass-subring)" stroke-width="0.75" />
+            <line x1="50" y1="150" x2="250" y2="150" stroke="var(--compass-subring)" stroke-width="0.75" />
+
+            <!-- Degree ticks generated by script -->
             <g id="compassTicks"></g>
 
             <!-- Prevailing wind frequency petals -->
@@ -853,20 +1613,28 @@
 
             <!-- Cardinal & intercardinal labels -->
             <text x="150" y="38" text-anchor="middle" fill="var(--wind)" font-family="Archivo, sans-serif" font-size="18" font-weight="700">N</text>
-            <text x="266" y="156" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="16" font-weight="700">E</text>
-            <text x="150" y="274" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="16" font-weight="700">S</text>
-            <text x="34" y="156" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="16" font-weight="700">W</text>
+            <text x="266" y="156" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="15.5" font-weight="700">E</text>
+            <text x="150" y="274" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="15.5" font-weight="700">S</text>
+            <text x="34" y="156" text-anchor="middle" fill="var(--text)" font-family="Archivo, sans-serif" font-size="15.5" font-weight="700">W</text>
 
-            <text x="228" y="76" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600">NE</text>
-            <text x="228" y="232" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600">SE</text>
-            <text x="72" y="232" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600">SW</text>
-            <text x="72" y="76" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600">NW</text>
+            <text x="228" y="76" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600">NE</text>
+            <text x="228" y="232" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600">SE</text>
+            <text x="72" y="232" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600">SW</text>
+            <text x="72" y="76" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600">NW</text>
+
+            <!-- Micro bearing numerals placed cleanly outside bezel ring -->
+            <text x="150" y="-1" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Mono, monospace" font-size="9" opacity="0.78">000&deg;</text>
+            <text x="309" y="153" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Mono, monospace" font-size="9" opacity="0.78">090&deg;</text>
+            <text x="150" y="307" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Mono, monospace" font-size="9" opacity="0.78">180&deg;</text>
+            <text x="-8" y="153" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Mono, monospace" font-size="9" opacity="0.78">270&deg;</text>
 
             <!-- Aerodynamic wind vane needle -->
             <g id="vanePointer" class="vane-pointer" style="opacity: 0.28; transform: rotate(0deg);">
               <polygon points="150,48 161,150 150,136 139,150" fill="var(--wind)" />
+              <polygon points="150,48 150,136 139,150" fill="rgba(255,255,255,0.22)" />
               <polygon points="150,242 157,150 150,162 143,150" fill="var(--border-strong)" />
-              <circle cx="150" cy="150" r="9" fill="var(--surface)" stroke="var(--wind)" stroke-width="3" />
+              <circle cx="150" cy="150" r="10.5" fill="var(--surface)" stroke="var(--wind)" stroke-width="3" />
+              <circle cx="150" cy="150" r="3" fill="var(--wind)" />
             </g>
           </svg>
 
@@ -875,27 +1643,28 @@
               <span id="windDirectionLabel">Calm</span><span class="deg" id="windDegreeLabel">--&deg;</span>
             </div>
             <div class="wind-caption" id="windCaption">No magnetic reed switch triggered in latest sample</div>
+            <div class="wind-prevailing" id="windPrevailing">Prevailing: <strong>--</strong></div>
           </div>
         </div>
 
         <div class="reed-grid" aria-label="Cardinal reed switch states">
           <div class="reed-cell" id="reedN">
-            <span class="reed-name">North</span>
+            <div class="reed-top"><span class="reed-name">North</span><span class="reed-dot"></span></div>
             <span class="reed-state" id="reedNVal">Open</span>
             <span class="reed-pin">GP19 &middot; F6</span>
           </div>
           <div class="reed-cell" id="reedE">
-            <span class="reed-name">East</span>
+            <div class="reed-top"><span class="reed-name">East</span><span class="reed-dot"></span></div>
             <span class="reed-state" id="reedEVal">Open</span>
             <span class="reed-pin">GP17 &middot; F7</span>
           </div>
           <div class="reed-cell" id="reedS">
-            <span class="reed-name">South</span>
+            <div class="reed-top"><span class="reed-name">South</span><span class="reed-dot"></span></div>
             <span class="reed-state" id="reedSVal">Open</span>
             <span class="reed-pin">GP12 &middot; F4</span>
           </div>
           <div class="reed-cell" id="reedW">
-            <span class="reed-name">West</span>
+            <div class="reed-top"><span class="reed-name">West</span><span class="reed-dot"></span></div>
             <span class="reed-state" id="reedWVal">Open</span>
             <span class="reed-pin">GP13 &middot; F5</span>
           </div>
@@ -906,14 +1675,17 @@
       <div class="panel atmos-panel">
         <section class="metric-row" aria-label="Air temperature">
           <div class="metric-main">
-            <span class="metric-label">
-              <span class="metric-swatch" style="background: var(--temp);"></span>
-              Air temperature
-            </span>
-            <div class="metric-value">
-              <span id="tempVal">--.-</span><span class="metric-unit">&deg;C</span>
+            <div class="metric-label-row">
+              <span class="metric-label">
+                <span class="metric-swatch" style="background: var(--temp);"></span>
+                Air temperature
+              </span>
+              <span class="delta-badge steady" id="tempDelta">--</span>
             </div>
-            <div class="metric-sub" id="tempSub">--.- &deg;F &middot; Heat index --.- &deg;C</div>
+            <div class="metric-value">
+              <span id="tempVal">--.-</span><span class="metric-unit" id="tempUnitLabel">&deg;C</span>
+            </div>
+            <div class="metric-sub" id="tempSub">--.- &deg;F &middot; Feels like --.- &deg;C</div>
           </div>
           <dl class="metric-stats">
             <div><dt>Min</dt><dd id="tempMin">--</dd></div>
@@ -927,14 +1699,21 @@
 
         <section class="metric-row" aria-label="Relative humidity">
           <div class="metric-main">
-            <span class="metric-label">
-              <span class="metric-swatch" style="background: var(--hum);"></span>
-              Relative humidity
-            </span>
+            <div class="metric-label-row">
+              <span class="metric-label">
+                <span class="metric-swatch" style="background: var(--hum);"></span>
+                Relative humidity
+              </span>
+              <span class="delta-badge steady" id="humDelta">--</span>
+            </div>
             <div class="metric-value">
               <span id="humVal">--.-</span><span class="metric-unit">%</span>
             </div>
             <div class="metric-sub" id="humSub">Dew point --.- &deg;C &middot; --</div>
+            <div class="comfort-meter" aria-hidden="true">
+              <div class="comfort-track"><div class="comfort-marker" id="comfortMarker"></div></div>
+              <div class="comfort-scale"><span>Dry</span><span>Comfort</span><span>Humid</span><span>Wet</span></div>
+            </div>
           </div>
           <dl class="metric-stats">
             <div><dt>Min</dt><dd id="humMin">--</dd></div>
@@ -948,10 +1727,13 @@
 
         <section class="metric-row" aria-label="Barometric pressure">
           <div class="metric-main">
-            <span class="metric-label">
-              <span class="metric-swatch" style="background: var(--press);"></span>
-              Barometric pressure
-            </span>
+            <div class="metric-label-row">
+              <span class="metric-label">
+                <span class="metric-swatch" style="background: var(--press);"></span>
+                Barometric pressure
+              </span>
+              <span class="delta-badge steady" id="pressDelta">--</span>
+            </div>
             <div class="metric-value">
               <span id="pressVal">----.-</span><span class="metric-unit">hPa</span>
             </div>
@@ -972,7 +1754,10 @@
     <!-- Station health, interval timer & uptime strip -->
     <section class="panel telemetry-strip" aria-label="Station health and interval timer">
       <div class="strip-item">
-        <span class="strip-label">Next 5-min upload</span>
+        <span class="strip-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          Next 5-min upload
+        </span>
         <span class="strip-val" id="intervalTimerVal">Calculating...</span>
         <span class="strip-sub" id="lastSeenVal">Last reading: --</span>
         <div class="interval-track" aria-hidden="true">
@@ -980,20 +1765,32 @@
         </div>
       </div>
       <div class="strip-item">
-        <span class="strip-label">Station uptime</span>
+        <span class="strip-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Station uptime
+        </span>
         <span class="strip-val" id="stationUptimeVal">--</span>
         <span class="strip-sub" id="uptimeDetailVal">Continuous reporting streak</span>
       </div>
       <div class="strip-item">
-        <span class="strip-label">Wi-Fi signal and entries</span>
-        <span class="strip-val" id="rssiVal">-- dBm</span>
+        <span class="strip-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+          Wi-Fi signal and entries
+        </span>
+        <span class="strip-val">
+          <span class="signal-bars" id="signalBars" data-level="0" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+          <span id="rssiVal">-- dBm</span>
+        </span>
         <span class="strip-sub" id="entryCountVal">Channel 3621323</span>
       </div>
       <div class="strip-item">
-        <span class="strip-label">Sea-level QNH reference</span>
+        <span class="strip-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+          Sea-level QNH reference
+        </span>
         <span class="strip-val qnh-inline">
           <input id="qnhInput" type="number" step="0.1" value="1013.25" aria-label="Sea-level pressure in hPa" />
-          <span>hPa</span>
+          <span style="color:var(--muted);font-weight:500;font-size:var(--text-xs)">hPa</span>
         </span>
         <span class="strip-sub" id="hostUptimeVal">Hosted 24/7 &middot; Vercel Edge</span>
       </div>
@@ -1005,7 +1802,7 @@
         <div class="panel-header">
           <h2>Temperature and humidity trend</h2>
           <div class="chart-legend">
-            <span class="legend-entry"><span class="legend-line" style="background: var(--temp);"></span>Temp (&deg;C)</span>
+            <span class="legend-entry"><span class="legend-line" style="background: var(--temp);"></span><span id="tempLegendLabel">Temp (&deg;C)</span></span>
             <span class="legend-entry"><span class="legend-line" style="background: var(--hum);"></span>Humidity (%)</span>
           </div>
         </div>
@@ -1020,7 +1817,7 @@
           <h2>Barometric pressure trend</h2>
           <div class="chart-legend">
             <span class="legend-entry"><span class="legend-line" style="background: var(--press);"></span>Pressure (hPa)</span>
-            <span class="panel-note" id="pressSpanNote">Standard 1013.25 hPa</span>
+            <span class="legend-entry"><span class="legend-dash"></span><span id="pressSpanNote">Ref 1013.25 hPa</span></span>
           </div>
         </div>
         <div class="chart-canvas-wrap">
@@ -1030,11 +1827,71 @@
       </article>
     </section>
 
+    <!-- Wind Activity Timeline -->
+    <section class="panel wind-timeline-panel" aria-label="Wind activity timeline">
+      <div class="panel-header">
+        <h2>Wind activity timeline</h2>
+        <span class="panel-note" id="windActivityNote">Hover segments for heading details</span>
+      </div>
+      <div class="wind-strip" id="windStrip" role="list" aria-label="Recent wind direction samples"></div>
+      <div class="wind-strip-meta">
+        <span id="windStripStart">--</span>
+        <span id="windStripSummary">--</span>
+        <span id="windStripEnd">--</span>
+      </div>
+    </section>
+
+    <!-- Derived Atmospheric & Link Diagnostics -->
+    <section class="panel derived-panel" aria-label="Derived atmospheric and link diagnostics">
+      <div class="panel-header">
+        <h2>Derived atmospheric &amp; link diagnostics</h2>
+        <span class="panel-note" id="diagWindowNote">Computed from active window</span>
+      </div>
+      <div class="diag-grid">
+        <div class="diag-cell">
+          <div class="diag-label"><span>3h pressure tendency</span><span class="diag-tag" id="ptTag">--</span></div>
+          <div class="diag-val" id="ptVal">--</div>
+          <div class="diag-sub" id="ptSub">Waiting for barometric span</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Vapor pressure deficit</span><span class="diag-tag" id="vpdTag">--</span></div>
+          <div class="diag-val" id="vpdVal">--</div>
+          <div class="diag-sub" id="vpdSub">Absolute humidity -- g/m&sup3;</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Wet-bulb &amp; saturation</span><span class="diag-tag" id="satTag">--</span></div>
+          <div class="diag-val" id="wbVal">--</div>
+          <div class="diag-sub" id="wbSub">Dew-point depression --</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Thermal stress &amp; spread</span><span class="diag-tag" id="heatTag">--</span></div>
+          <div class="diag-val" id="spreadVal">--</div>
+          <div class="diag-sub" id="spreadSub">Peak / low timestamps</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Wind persistence</span><span class="diag-tag" id="windPersistTag">--</span></div>
+          <div class="diag-val" id="windPersistVal">--</div>
+          <div class="diag-sub" id="windPersistSub">Shifts &amp; longest streaks</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>IoT link &amp; sensor QA</span><span class="diag-tag" id="qaTag">--</span></div>
+          <div class="diag-val" id="qaVal">--</div>
+          <div class="diag-sub" id="qaSub">Gap stats &amp; spike filter</div>
+        </div>
+      </div>
+    </section>
+
     <!-- Recent Observations Table -->
     <section class="panel log-panel" aria-label="Recent station observations">
       <div class="panel-header">
         <h2>Recent station observations</h2>
-        <span class="panel-note" id="logNote">Latest 12 ThingSpeak entries</span>
+        <div class="log-header-right">
+          <div class="segmented" role="group" aria-label="Filter observations">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="wind" aria-pressed="false">Wind active</button>
+          </div>
+          <span class="panel-note" id="logNote">Latest 12 entries</span>
+        </div>
       </div>
       <div class="table-scroll">
         <table>
@@ -1042,9 +1899,9 @@
             <tr>
               <th>Entry</th>
               <th>Local time</th>
-              <th class="num">Temp (&deg;C)</th>
+              <th class="num" id="thTemp">Temp (&deg;C)</th>
               <th class="num">Humidity (%)</th>
-              <th class="num">Dew point (&deg;C)</th>
+              <th class="num" id="thDew">Dew point (&deg;C)</th>
               <th class="num">Pressure (hPa)</th>
               <th>Wind heading</th>
               <th class="num">Wi-Fi RSSI</th>
@@ -1058,13 +1915,18 @@
     </section>
 
     <footer>
-      <span>Raspberry Pi Pico W &middot; BMP280 (GP3/GP4) &middot; DHT22 (GP22) &middot; 4x KY-021 (GP12/13/17/19)</span>
-      <span>
-        <span id="refreshCountdown">Auto-refresh every 30 s</span> &middot;
+      <span>Raspberry Pi Pico W &middot; BMP280 (GP3/GP4) &middot; DHT22 (GP22) &middot; 4&times; KY-021 (GP12/13/17/19)</span>
+      <span class="footer-meta">
+        <span>Shortcuts: <kbd class="kbd">R</kbd> refresh <kbd class="kbd">T</kbd> theme</span>
+        <span>&middot;</span>
+        <span id="refreshCountdown">Auto-refresh every 30 s</span>
+        <span>&middot;</span>
         <button type="button" id="manualRefresh" class="refresh-link">Refresh now</button>
       </span>
     </footer>
   </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (() => {
@@ -1076,6 +1938,8 @@
 
   const state = {
     range: 60,
+    unit: localStorage.getItem("umt-obs-unit") === "F" ? "F" : "C",
+    filter: "all",
     qnh: 1013.25,
     channel: null,
     feeds: [],
@@ -1085,6 +1949,32 @@
     hoverTempHumIdx: -1,
     hoverPressIdx: -1,
   };
+
+  const el = (id) => document.getElementById(id);
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = el("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  function fmtTemp(c, dec = 1) {
+    if (c === null || !isFinite(c)) return "--";
+    const val = state.unit === "F" ? c * 9 / 5 + 32 : c;
+    return val.toFixed(dec);
+  }
+
+  function fmtTempDelta(deltaC, dec = 1) {
+    if (deltaC === null || !isFinite(deltaC)) return null;
+    return state.unit === "F" ? deltaC * 9 / 5 : deltaC;
+  }
+
+  function tempSymbol() {
+    return state.unit === "F" ? "°F" : "°C";
+  }
 
   function computeStationHealth(rawFeeds) {
     if (!Array.isArray(rawFeeds) || !rawFeeds.length) {
@@ -1143,8 +2033,6 @@
     };
   }
 
-  const el = (id) => document.getElementById(id);
-
   // Build 72 compass graduation ticks (every 5 degrees)
   (function buildCompassTicks() {
     const g = el("compassTicks");
@@ -1153,7 +2041,7 @@
       const isMajor = deg % 45 === 0;
       const isMedium = deg % 15 === 0;
       const rOuter = 132;
-      const rInner = isMajor ? 120 : isMedium ? 124 : 128;
+      const rInner = isMajor ? 120 : isMedium ? 124.5 : 128.5;
       const rad = (deg - 90) * (Math.PI / 180);
       const line = document.createElementNS(ns, "line");
       line.setAttribute("x1", (150 + Math.cos(rad) * rInner).toFixed(2));
@@ -1162,6 +2050,7 @@
       line.setAttribute("y2", (150 + Math.sin(rad) * rOuter).toFixed(2));
       line.setAttribute("stroke", deg === 0 ? "var(--wind)" : isMajor ? "var(--border-strong)" : "var(--compass-ring)");
       line.setAttribute("stroke-width", isMajor ? "2" : "1");
+      line.setAttribute("stroke-linecap", "round");
       g.appendChild(line);
     }
   })();
@@ -1201,12 +2090,12 @@
     return "Very humid";
   }
 
-  function rssiQuality(rssi) {
-    if (!isFinite(rssi)) return "Not reported";
-    if (rssi >= -60) return `${rssi} dBm (Strong)`;
-    if (rssi >= -72) return `${rssi} dBm (Good)`;
-    if (rssi >= -82) return `${rssi} dBm (Fair)`;
-    return `${rssi} dBm (Weak)`;
+  function rssiInfo(rssi) {
+    if (!isFinite(rssi)) return { text: "Not reported", level: 0 };
+    if (rssi >= -60) return { text: `${rssi} dBm (Strong)`, level: 4 };
+    if (rssi >= -72) return { text: `${rssi} dBm (Good)`, level: 3 };
+    if (rssi >= -82) return { text: `${rssi} dBm (Fair)`, level: 2 };
+    return { text: `${rssi} dBm (Weak)`, level: 1 };
   }
 
   function resolveWind(n, e, s, w) {
@@ -1227,9 +2116,10 @@
     for (const f of rawFeeds || []) {
       const temp = f.field1 !== null && f.field1 !== "" ? parseFloat(f.field1) : NaN;
       const hum = f.field2 !== null && f.field2 !== "" ? parseFloat(f.field2) : NaN;
-      let press = f.field3 !== null && f.field3 !== "" ? parseFloat(f.field3) : NaN;
-      // Ignore implausible calibration spikes below 850 hPa or above 1100 hPa
-      if (!isFinite(press) || press < 850 || press > 1100) press = NaN;
+      const rawPress = f.field3 !== null && f.field3 !== "" ? parseFloat(f.field3) : NaN;
+      const pressValid = isFinite(rawPress) && rawPress >= 850 && rawPress <= 1100;
+      const pressSpike = isFinite(rawPress) && !pressValid;
+      const press = pressValid ? rawPress : NaN;
       const s = Number(f.field4) === 1 ? 1 : 0;
       const w = Number(f.field5) === 1 ? 1 : 0;
       const n = Number(f.field6) === 1 ? 1 : 0;
@@ -1243,6 +2133,7 @@
         temp: isFinite(temp) ? temp : null,
         hum: isFinite(hum) ? hum : null,
         press: isFinite(press) ? press : null,
+        pressSpike,
         dew: calcDewPoint(temp, hum),
         n, e, s, w,
         wind,
@@ -1261,7 +2152,149 @@
       if (v > max) max = v;
       sum += v;
     }
-    return { min, avg: sum / valid.length, max };
+    return { min, avg: sum / valid.length, max, first: valid[0], last: valid[valid.length - 1] };
+  }
+
+  function extremesOf(feeds, getter) {
+    let min = Infinity, max = -Infinity, minTs = null, maxTs = null;
+    for (const f of feeds) {
+      const v = getter(f);
+      if (v === null || !isFinite(v)) continue;
+      if (v < min) { min = v; minTs = f.ts; }
+      if (v > max) { max = v; maxTs = f.ts; }
+    }
+    return minTs ? { min, minTs, max, maxTs } : null;
+  }
+
+  // Tetens saturation vapor pressure (kPa), VPD, and absolute humidity (g/m³)
+  function calcVpdAndAbsHum(tempC, rh) {
+    if (!isFinite(tempC) || !isFinite(rh) || rh <= 0) return null;
+    const svp = 0.61078 * Math.exp((17.27 * tempC) / (tempC + 237.3));
+    const avp = svp * (rh / 100);
+    const vpd = Math.max(0, svp - avp);
+    const absHum = (avp * 1000 * 2.16679) / (tempC + 273.15);
+    return { vpd, absHum };
+  }
+
+  // Stull (2011) wet-bulb temperature approximation (°C)
+  function calcWetBulbC(t, rh) {
+    if (!isFinite(t) || !isFinite(rh)) return null;
+    return t * Math.atan(0.151977 * Math.sqrt(rh + 8.313659))
+      + Math.atan(t + rh) - Math.atan(rh - 1.676331)
+      + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh) - 4.686035;
+  }
+
+  function heatStressBand(hiC) {
+    if (!isFinite(hiC)) return { label: "N/A", cls: "" };
+    if (hiC < 27) return { label: "Comfortable", cls: "ok" };
+    if (hiC < 32) return { label: "Caution", cls: "warn" };
+    if (hiC < 41) return { label: "Extreme caution", cls: "warn" };
+    return { label: "Danger", cls: "err" };
+  }
+
+  function calc3hPressureTendency(feeds) {
+    const valid = feeds.filter((f) => f.press !== null);
+    if (valid.length < 2) return null;
+    const latest = valid[valid.length - 1];
+    const targetMs = latest.ts.getTime() - 3 * 3600 * 1000;
+    let ref = valid[0];
+    let bestDiff = Infinity;
+    for (const f of valid) {
+      if (f === latest) continue;
+      const diff = Math.abs(f.ts.getTime() - targetMs);
+      if (diff < bestDiff) { bestDiff = diff; ref = f; }
+    }
+    const dtHours = (latest.ts.getTime() - ref.ts.getTime()) / 3600000;
+    if (dtHours < 0.05) return null;
+    const rawDelta = latest.press - ref.press;
+    const rate3h = (rawDelta / dtHours) * 3;
+    let label = "Steady", cls = "ok";
+    if (rate3h <= -3.0) { label = "Rapid drop"; cls = "err"; }
+    else if (rate3h <= -1.0) { label = "Falling"; cls = "warn"; }
+    else if (rate3h >= 3.0) { label = "Rapid rise"; cls = "warn"; }
+    else if (rate3h >= 1.0) { label = "Rising"; cls = "ok"; }
+    return { rawDelta, rate3h, dtHours, label, cls };
+  }
+
+  function calcWindPersistence(feeds) {
+    if (!feeds.length) return null;
+    let active = 0, shifts = 0, curCalm = 0, maxCalm = 0, curAct = 0, maxAct = 0;
+    let prevDir = null;
+    for (const f of feeds) {
+      const isAct = f.wind.deg !== null;
+      if (isAct) {
+        active++;
+        curAct++;
+        curCalm = 0;
+        if (curAct > maxAct) maxAct = curAct;
+        if (prevDir !== null && prevDir !== f.wind.short) shifts++;
+        prevDir = f.wind.short;
+      } else {
+        curCalm++;
+        curAct = 0;
+        if (curCalm > maxCalm) maxCalm = curCalm;
+      }
+    }
+    return { active, calm: feeds.length - active, pct: Math.round((active / feeds.length) * 100), shifts, maxCalm, maxAct };
+  }
+
+  function calcWindowLinkDiagnostics(feeds) {
+    if (feeds.length < 2) return null;
+    const gaps = [];
+    let spikes = 0;
+    for (let i = 0; i < feeds.length; i++) {
+      if (feeds[i].pressSpike) spikes++;
+      if (i > 0) {
+        const g = (feeds[i].ts.getTime() - feeds[i - 1].ts.getTime()) / 1000;
+        if (g >= 0) gaps.push(g);
+      }
+    }
+    const sorted = [...gaps].sort((a, b) => a - b);
+    const medianGap = sorted[Math.floor(sorted.length / 2)] || 0;
+    const maxGap = sorted[sorted.length - 1] || 0;
+    const spanSec = Math.max(1, (feeds[feeds.length - 1].ts.getTime() - feeds[0].ts.getTime()) / 1000);
+    const expected = Math.max(1, Math.round(spanSec / EXPECTED_INTERVAL_SEC) + 1);
+    const deliveryPct = Math.min(100, Math.round((feeds.length / expected) * 100));
+    return { medianGap, maxGap, spikes, deliveryPct };
+  }
+
+  function makeChevronSvg(up) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 12 12");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", up ? "M2.5 7.5L6 4L9.5 7.5" : "M2.5 4.5L6 8L9.5 4.5");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.8");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function setDeltaBadge(id, delta, unitSuffix, eps = 0.05) {
+    const node = el(id);
+    if (!node) return;
+    node.textContent = "";
+    if (delta === null || !isFinite(delta)) {
+      node.textContent = "--";
+      node.className = "delta-badge steady";
+      return;
+    }
+    if (Math.abs(delta) < eps) {
+      node.textContent = "Steady";
+      node.className = "delta-badge steady";
+    } else if (delta > 0) {
+      node.appendChild(makeChevronSvg(true));
+      node.appendChild(document.createTextNode(`+${delta.toFixed(1)}${unitSuffix}`));
+      node.className = "delta-badge up";
+    } else {
+      node.appendChild(makeChevronSvg(false));
+      node.appendChild(document.createTextNode(`${delta.toFixed(1)}${unitSuffix}`));
+      node.className = "delta-badge down";
+    }
   }
 
   function relativeTime(date) {
@@ -1293,6 +2326,20 @@
     return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
   }
 
+  function formatShortTime(date) {
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function formatTableTime(date) {
+    return date.toLocaleString([], {
+      month: "short",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  }
+
   function updateLiveTimers() {
     if (!state.feeds.length) return;
     const latest = state.feeds[state.feeds.length - 1];
@@ -1306,8 +2353,10 @@
     const fillEl = el("intervalFill");
     const uptimeEl = el("stationUptimeVal");
     const detailEl = el("uptimeDetailVal");
+    const chip = el("liveChip");
+    const chipText = el("liveChipText");
 
-    el("windFreshness").textContent = `Entry #${latest.entryId} · ${relativeTime(latest.ts)}`;
+    el("windFreshness").textContent = `#${latest.entryId} · ${relativeTime(latest.ts)}`;
     el("lastSeenVal").textContent = `Last: ${formatShortTime(latest.ts)} (${relativeTime(latest.ts)})`;
 
     if (remainSec > 0) {
@@ -1315,24 +2364,31 @@
       timerEl.className = "strip-val state-ok";
       fillEl.style.width = `${Math.min(100, (elapsedSec / expectedSec) * 100).toFixed(1)}%`;
       fillEl.style.background = "var(--ok)";
+      chip.className = "live-chip ok";
+      chipText.textContent = "Live";
     } else if (elapsedSec <= expectedSec + 90) {
       timerEl.textContent = `Upload due (+${Math.round(elapsedSec - expectedSec)}s)`;
       timerEl.className = "strip-val state-warn";
       fillEl.style.width = "100%";
       fillEl.style.background = "var(--warn)";
+      chip.className = "live-chip warn";
+      chipText.textContent = "Due";
     } else if (elapsedSec <= expectedSec * 2 + 120) {
       timerEl.textContent = `Delayed (+${formatDuration(elapsedSec - expectedSec)})`;
       timerEl.className = "strip-val state-warn";
       fillEl.style.width = "100%";
       fillEl.style.background = "var(--warn)";
+      chip.className = "live-chip warn";
+      chipText.textContent = "Delayed";
     } else {
       timerEl.textContent = `Offline (${formatDuration(elapsedSec)} ago)`;
       timerEl.className = "strip-val state-err";
       fillEl.style.width = "100%";
       fillEl.style.background = "var(--err)";
+      chip.className = "live-chip err";
+      chipText.textContent = "Offline";
     }
 
-    // Continuous station uptime calculation
     const streakStartMs = h.streakStartIso ? Date.parse(h.streakStartIso) : latest.ts.getTime();
     const isOffline = elapsedSec > expectedSec * 3 + 90;
     const uptimeSec = isOffline
@@ -1348,25 +2404,29 @@
     const pct = h.deliveryPct != null ? `${h.deliveryPct}% delivery` : "";
     const avgGap = h.measuredIntervalSec ? ` · ~${formatMmSs(h.measuredIntervalSec)} avg` : "";
     detailEl.textContent = `${uploads} upload${uploads === 1 ? "" : "s"} · ${pct}${avgGap}`;
+  }
 
-    if (h.serverUptimeSec != null) {
-      const hostSec = h.serverUptimeSec + Math.max(0, (nowMs - state.healthFetchedAtMs) / 1000);
-      el("hostUptimeVal").textContent = `Host uptime: ${formatDuration(hostSec)}`;
+  // Draw smooth monotone-like cubic Bézier path on canvas
+  function traceSmoothPath(ctx, pts) {
+    if (!pts.length) return;
+    ctx.moveTo(pts[0].x, pts[0].y);
+    if (pts.length === 1) return;
+    if (pts.length === 2) {
+      ctx.lineTo(pts[1].x, pts[1].y);
+      return;
     }
-  }
-
-  function formatShortTime(date) {
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  }
-
-  function formatTableTime(date) {
-    return date.toLocaleString([], {
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const tension = 0.18;
+      const cp1x = p1.x + (p2.x - p0.x) * tension;
+      const cp1y = p1.y + (p2.y - p0.y) * tension;
+      const cp2x = p2.x - (p3.x - p1.x) * tension;
+      const cp2y = p2.y - (p3.y - p1.y) * tension;
+      ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+    }
   }
 
   function renderWindRosePetals(feeds) {
@@ -1374,13 +2434,28 @@
     g.innerHTML = "";
     const counts = { N: 0, NE: 0, E: 0, SE: 0, S: 0, SW: 0, W: 0, NW: 0 };
     let maxCount = 0;
+    let activeTotal = 0;
+    let dominantKey = null;
+
     for (const f of feeds) {
       if (f.wind.deg !== null) {
-        counts[f.wind.short] = (counts[f.wind.short] || 0) + 1;
-        if (counts[f.wind.short] > maxCount) maxCount = counts[f.wind.short];
+        activeTotal++;
+        const k = f.wind.short;
+        counts[k] = (counts[k] || 0) + 1;
+        if (counts[k] > maxCount) {
+          maxCount = counts[k];
+          dominantKey = k;
+        }
       }
     }
-    if (maxCount === 0) return;
+
+    const prevEl = el("windPrevailing");
+    if (activeTotal === 0) {
+      prevEl.innerHTML = `Prevailing: <strong>Calm</strong> &middot; 0/${feeds.length} active`;
+      return;
+    }
+    const activePct = Math.round((activeTotal / feeds.length) * 100);
+    prevEl.innerHTML = `Prevailing: <strong>${dominantKey}</strong> (${Math.round((maxCount / activeTotal) * 100)}%) &middot; ${activePct}% windy`;
 
     const dirs = [
       ["N", 0], ["NE", 45], ["E", 90], ["SE", 135],
@@ -1390,8 +2465,8 @@
     for (const [key, deg] of dirs) {
       const c = counts[key];
       if (!c) continue;
-      const r = 24 + (c / maxCount) * 76;
-      const halfSpan = 16;
+      const r = 26 + (c / maxCount) * 74;
+      const halfSpan = 16.5;
       const a1 = (deg - halfSpan - 90) * (Math.PI / 180);
       const a2 = (deg + halfSpan - 90) * (Math.PI / 180);
       const x1 = 150 + Math.cos(a1) * r;
@@ -1399,13 +2474,34 @@
       const x2 = 150 + Math.cos(a2) * r;
       const y2 = 150 + Math.sin(a2) * r;
       const path = document.createElementNS(ns, "path");
+      path.setAttribute("class", "rose-petal");
       path.setAttribute("d", `M 150 150 L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`);
       path.setAttribute("fill", "var(--wind-soft)");
       path.setAttribute("stroke", "var(--wind)");
-      path.setAttribute("stroke-opacity", "0.35");
-      path.setAttribute("stroke-width", "1");
+      path.setAttribute("stroke-opacity", "0.4");
+      path.setAttribute("stroke-width", "1.1");
+      const title = document.createElementNS(ns, "title");
+      title.textContent = `${key}: ${c} sample${c === 1 ? "" : "s"} (${Math.round((c / activeTotal) * 100)}% of active wind)`;
+      path.appendChild(title);
       g.appendChild(path);
     }
+  }
+
+  function renderWindTimeline(feeds) {
+    const strip = el("windStrip");
+    if (!feeds.length) {
+      strip.innerHTML = "";
+      return;
+    }
+    const activeCount = feeds.filter((f) => f.wind.deg !== null).length;
+    strip.innerHTML = feeds.map((f) => {
+      const isAct = f.wind.deg !== null;
+      const title = `#${f.entryId} · ${formatShortTime(f.ts)} · ${isAct ? `${f.wind.label} (${f.wind.deg}°)` : "Calm"}`;
+      return `<div class="wind-seg${isAct ? " active" : ""}" role="listitem" title="${title}"></div>`;
+    }).join("");
+    el("windStripStart").textContent = formatShortTime(feeds[0].ts);
+    el("windStripSummary").textContent = `${activeCount} active / ${feeds.length - activeCount} calm (${feeds.length} samples)`;
+    el("windStripEnd").textContent = formatShortTime(feeds[feeds.length - 1].ts);
   }
 
   function renderSparkline(canvas, values, color, softColor) {
@@ -1421,43 +2517,59 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const pts = [];
+    const rawPts = [];
     values.forEach((v, i) => {
-      if (v !== null && isFinite(v)) pts.push({ i, v });
+      if (v !== null && isFinite(v)) rawPts.push({ i, v });
     });
-    if (pts.length < 2) return;
+    if (rawPts.length < 2) return;
 
-    let min = Math.min(...pts.map((p) => p.v));
-    let max = Math.max(...pts.map((p) => p.v));
+    let min = Math.min(...rawPts.map((p) => p.v));
+    let max = Math.max(...rawPts.map((p) => p.v));
     const span = Math.max(max - min, 0.3);
-    min -= span * 0.15;
-    max += span * 0.15;
+    min -= span * 0.16;
+    max += span * 0.16;
 
-    const xFor = (idx) => 4 + (idx / Math.max(1, values.length - 1)) * (w - 8);
-    const yFor = (v) => 6 + ((max - v) / (max - min)) * (h - 12);
+    const xFor = (idx) => 4 + (idx / Math.max(1, values.length - 1)) * (w - 10);
+    const yFor = (v) => 8 + ((max - v) / (max - min)) * (h - 16);
+    const pts = rawPts.map((p) => ({ x: xFor(p.i), y: yFor(p.v) }));
+
+    // Subtle mid baseline
+    ctx.strokeStyle = cssVar("--border");
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(4, h / 2);
+    ctx.lineTo(w - 6, h / 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, softColor);
     grad.addColorStop(1, "rgba(0,0,0,0)");
 
     ctx.beginPath();
-    pts.forEach((p, k) => (k === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v))));
-    ctx.lineTo(xFor(pts[pts.length - 1].i), h - 2);
-    ctx.lineTo(xFor(pts[0].i), h - 2);
+    traceSmoothPath(ctx, pts);
+    ctx.lineTo(pts[pts.length - 1].x, h - 2);
+    ctx.lineTo(pts[0].x, h - 2);
     ctx.closePath();
     ctx.fillStyle = grad;
     ctx.fill();
 
     ctx.beginPath();
-    pts.forEach((p, k) => (k === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v))));
+    traceSmoothPath(ctx, pts);
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.1;
     ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     ctx.stroke();
 
     const last = pts[pts.length - 1];
     ctx.beginPath();
-    ctx.arc(xFor(last.i), yFor(last.v), 3.2, 0, Math.PI * 2);
+    ctx.arc(last.x, last.y, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = softColor;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 2.8, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
   }
@@ -1478,19 +2590,20 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const pad = { top: 14, right: 50, bottom: 28, left: 48 };
+    const pad = { top: 14, right: 48, bottom: 28, left: 48 };
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
 
-    const temps = feeds.map((f) => f.temp);
+    const toDispT = (c) => (c === null ? null : state.unit === "F" ? c * 9 / 5 + 32 : c);
+    const temps = feeds.map((f) => toDispT(f.temp));
     const hums = feeds.map((f) => f.hum);
     const validT = temps.filter((v) => v !== null);
     const validH = hums.filter((v) => v !== null);
     if (!validT.length && !validH.length) return;
 
-    let tMin = validT.length ? Math.min(...validT) : 20;
-    let tMax = validT.length ? Math.max(...validT) : 35;
-    const tSpan = Math.max(tMax - tMin, 2);
+    let tMin = validT.length ? Math.min(...validT) : (state.unit === "F" ? 68 : 20);
+    let tMax = validT.length ? Math.max(...validT) : (state.unit === "F" ? 95 : 35);
+    const tSpan = Math.max(tMax - tMin, state.unit === "F" ? 3.5 : 2);
     tMin -= tSpan * 0.16;
     tMax += tSpan * 0.16;
 
@@ -1508,7 +2621,7 @@
 
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
-    ctx.font = "500 13px 'IBM Plex Sans', sans-serif";
+    ctx.font = "500 12px 'IBM Plex Mono', monospace";
 
     const ticks = 4;
     for (let i = 0; i <= ticks; i++) {
@@ -1533,7 +2646,7 @@
     const yT = (v) => pad.top + ((tMax - v) / (tMax - tMin)) * plotH;
     const yH = (v) => pad.top + ((hMax - v) / (hMax - hMin)) * plotH;
 
-    // Temperature area + line
+    // Temperature area + smooth curve
     const tPts = [];
     temps.forEach((v, i) => { if (v !== null) tPts.push({ x: xFor(i), y: yT(v) }); });
     if (tPts.length > 1) {
@@ -1541,7 +2654,7 @@
       grad.addColorStop(0, tempSoft);
       grad.addColorStop(1, "rgba(0,0,0,0)");
       ctx.beginPath();
-      tPts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      traceSmoothPath(ctx, tPts);
       ctx.lineTo(tPts[tPts.length - 1].x, pad.top + plotH);
       ctx.lineTo(tPts[0].x, pad.top + plotH);
       ctx.closePath();
@@ -1550,22 +2663,24 @@
     }
     if (tPts.length) {
       ctx.beginPath();
-      tPts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      traceSmoothPath(ctx, tPts);
       ctx.strokeStyle = tempCol;
-      ctx.lineWidth = 2.25;
+      ctx.lineWidth = 2.3;
       ctx.lineJoin = "round";
+      ctx.lineCap = "round";
       ctx.stroke();
     }
 
-    // Humidity line
+    // Humidity smooth curve
     const hPts = [];
     hums.forEach((v, i) => { if (v !== null) hPts.push({ x: xFor(i), y: yH(v) }); });
     if (hPts.length) {
       ctx.beginPath();
-      hPts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      traceSmoothPath(ctx, hPts);
       ctx.strokeStyle = humCol;
       ctx.lineWidth = 2.1;
       ctx.lineJoin = "round";
+      ctx.lineCap = "round";
       ctx.stroke();
     }
 
@@ -1592,24 +2707,35 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      if (f.temp !== null) {
+      const tv = toDispT(f.temp);
+      if (tv !== null) {
         ctx.beginPath();
-        ctx.arc(hx, yT(f.temp), 4.5, 0, Math.PI * 2);
+        ctx.arc(hx, yT(tv), 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = tempSoft;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(hx, yT(tv), 4, 0, Math.PI * 2);
         ctx.fillStyle = tempCol;
         ctx.fill();
       }
       if (f.hum !== null) {
         ctx.beginPath();
-        ctx.arc(hx, yH(f.hum), 4.5, 0, Math.PI * 2);
+        ctx.arc(hx, yH(f.hum), 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = cssVar("--hum-soft");
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(hx, yH(f.hum), 4, 0, Math.PI * 2);
         ctx.fillStyle = humCol;
         ctx.fill();
       }
 
-      tip.innerHTML = `<strong>${formatShortTime(f.ts)}</strong> &middot; #${f.entryId}<br>`
-        + `Temp: ${f.temp !== null ? f.temp.toFixed(2) + " °C" : "--"}<br>`
-        + `Humidity: ${f.hum !== null ? f.hum.toFixed(1) + " %" : "--"}`;
+      tip.innerHTML = `<div class="tip-head">${formatShortTime(f.ts)} &middot; #${f.entryId}</div>`
+        + `<div class="tip-row"><span class="tip-key"><span class="tip-dot" style="background:var(--temp)"></span>Temp</span><strong>${tv !== null ? tv.toFixed(2) + " " + tempSymbol() : "--"}</strong></div>`
+        + `<div class="tip-row"><span class="tip-key"><span class="tip-dot" style="background:var(--hum)"></span>Humidity</span><strong>${f.hum !== null ? f.hum.toFixed(1) + " %" : "--"}</strong></div>`
+        + `<div class="tip-row"><span class="tip-key"><span class="tip-dot" style="background:var(--wind)"></span>Wind</span><strong>${f.wind.deg !== null ? f.wind.short + " " + f.wind.deg + "°" : "Calm"}</strong></div>`;
       tip.classList.add("visible");
-      const tipX = Math.min(Math.max(hx + 12, 8), w - 175);
+      const tipW = 166;
+      const tipX = hx + 14 + tipW > w ? Math.max(8, hx - tipW - 14) : hx + 14;
       tip.style.left = `${tipX}px`;
       tip.style.top = `14px`;
     } else {
@@ -1633,7 +2759,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const pad = { top: 14, right: 18, bottom: 28, left: 64 };
+    const pad = { top: 14, right: 18, bottom: 28, left: 62 };
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
 
@@ -1659,7 +2785,7 @@
 
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
-    ctx.font = "500 13px 'IBM Plex Sans', sans-serif";
+    ctx.font = "500 12px 'IBM Plex Mono', monospace";
 
     const ticks = 4;
     for (let i = 0; i <= ticks; i++) {
@@ -1679,7 +2805,6 @@
     const xFor = (i) => pad.left + (feeds.length <= 1 ? plotW : (i / (feeds.length - 1)) * plotW);
     const yFor = (v) => pad.top + ((max - v) / (max - min)) * plotH;
 
-    // Reference QNH dashed line if within plot bounds
     if (state.qnh >= min && state.qnh <= max) {
       const yQnh = yFor(state.qnh);
       ctx.strokeStyle = cssVar("--border-strong");
@@ -1698,7 +2823,7 @@
       grad.addColorStop(0, pressSoft);
       grad.addColorStop(1, "rgba(0,0,0,0)");
       ctx.beginPath();
-      pts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      traceSmoothPath(ctx, pts);
       ctx.lineTo(pts[pts.length - 1].x, pad.top + plotH);
       ctx.lineTo(pts[0].x, pad.top + plotH);
       ctx.closePath();
@@ -1707,10 +2832,11 @@
     }
     if (pts.length) {
       ctx.beginPath();
-      pts.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      traceSmoothPath(ctx, pts);
       ctx.strokeStyle = pressCol;
-      ctx.lineWidth = 2.25;
+      ctx.lineWidth = 2.3;
       ctx.lineJoin = "round";
+      ctx.lineCap = "round";
       ctx.stroke();
     }
 
@@ -1737,22 +2863,64 @@
 
       if (f.press !== null) {
         ctx.beginPath();
-        ctx.arc(hx, yFor(f.press), 4.5, 0, Math.PI * 2);
+        ctx.arc(hx, yFor(f.press), 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = pressSoft;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(hx, yFor(f.press), 4, 0, Math.PI * 2);
         ctx.fillStyle = pressCol;
         ctx.fill();
       }
 
       const alt = f.press !== null ? calcAltitude(f.press, state.qnh) : null;
-      tip.innerHTML = `<strong>${formatShortTime(f.ts)}</strong> &middot; #${f.entryId}<br>`
-        + `Pressure: ${f.press !== null ? f.press.toFixed(2) + " hPa" : "--"}<br>`
-        + `Est. altitude: ${alt !== null ? alt.toFixed(1) + " m" : "--"}`;
+      tip.innerHTML = `<div class="tip-head">${formatShortTime(f.ts)} &middot; #${f.entryId}</div>`
+        + `<div class="tip-row"><span class="tip-key"><span class="tip-dot" style="background:var(--press)"></span>Pressure</span><strong>${f.press !== null ? f.press.toFixed(2) + " hPa" : "--"}</strong></div>`
+        + `<div class="tip-row"><span class="tip-key">Altitude</span><strong>${alt !== null ? alt.toFixed(1) + " m" : "--"}</strong></div>`;
       tip.classList.add("visible");
-      const tipX = Math.min(Math.max(hx + 12, 8), w - 185);
+      const tipW = 178;
+      const tipX = hx + 14 + tipW > w ? Math.max(8, hx - tipW - 14) : hx + 14;
       tip.style.left = `${tipX}px`;
       tip.style.top = `14px`;
     } else {
       tip.classList.remove("visible");
     }
+  }
+
+  function renderTable() {
+    const feeds = state.feeds;
+    const latestId = feeds.length ? feeds[feeds.length - 1].entryId : null;
+    const source = state.filter === "wind" ? feeds.filter((f) => f.wind.deg !== null) : feeds;
+    const recent = source.slice(-12).reverse();
+
+    el("logNote").textContent = state.filter === "wind"
+      ? `${recent.length} active wind entr${recent.length === 1 ? "y" : "ies"}`
+      : `Latest ${recent.length} of ${feeds.length} entries`;
+
+    if (!recent.length) {
+      el("obsTableBody").innerHTML = `<tr><td colspan="8" class="status-text-muted">No matching observations in the current window.</td></tr>`;
+      return;
+    }
+
+    el("obsTableBody").innerHTML = recent.map((f) => {
+      const isLatest = f.entryId === latestId;
+      const isAct = f.wind.deg !== null;
+      const arrow = isAct
+        ? `<svg viewBox="0 0 12 12" fill="none" style="transform:rotate(${f.wind.deg}deg)"><path d="M6 1L9.2 9.5L6 7.4L2.8 9.5L6 1Z" fill="currentColor"/></svg>`
+        : "";
+      const windBadge = isAct
+        ? `<span class="wind-badge active">${arrow}${f.wind.label} (${f.wind.deg}°)</span>`
+        : `<span class="wind-badge calm">Calm</span>`;
+      return `<tr class="${isLatest ? "latest-row" : ""}">
+        <td class="mono">#${f.entryId}</td>
+        <td class="mono">${formatTableTime(f.ts)}</td>
+        <td class="num">${f.temp !== null ? fmtTemp(f.temp, 2) : "--"}</td>
+        <td class="num">${f.hum !== null ? f.hum.toFixed(1) : "--"}</td>
+        <td class="num">${f.dew !== null ? fmtTemp(f.dew, 1) : "--"}</td>
+        <td class="num">${f.press !== null ? f.press.toFixed(2) : "--"}</td>
+        <td>${windBadge}</td>
+        <td class="num">${f.rssi !== null ? `${f.rssi} dBm` : "--"}</td>
+      </tr>`;
+    }).join("");
   }
 
   function renderAll() {
@@ -1763,6 +2931,12 @@
     const latestPress = [...feeds].reverse().find((f) => f.press !== null);
     const latestRssi = [...feeds].reverse().find((f) => f.rssi !== null);
 
+    // Sync unit labels
+    el("tempUnitLabel").textContent = tempSymbol();
+    el("tempLegendLabel").textContent = `Temp (${tempSymbol()})`;
+    el("thTemp").textContent = `Temp (${tempSymbol()})`;
+    el("thDew").textContent = `Dew point (${tempSymbol()})`;
+
     // Channel subtitle
     if (state.channel) {
       el("channelSubtitle").textContent = `Channel ${state.channel.id} · ${state.channel.name || "Environmental Station"}`;
@@ -1770,7 +2944,6 @@
 
     // Wind observatory
     const w = latest.wind;
-    el("windFreshness").textContent = `Entry #${latest.entryId} · ${relativeTime(latest.ts)}`;
     const pointer = el("vanePointer");
     if (w.deg !== null) {
       el("windDirectionLabel").textContent = w.label;
@@ -1794,31 +2967,38 @@
     setReed("reedS", "reedSVal", latest.s);
     setReed("reedW", "reedWVal", latest.w);
     renderWindRosePetals(feeds);
+    renderWindTimeline(feeds);
 
     // Temperature
     if (latest.temp !== null) {
-      el("tempVal").textContent = latest.temp.toFixed(1);
-      const tf = (latest.temp * 9 / 5 + 32).toFixed(1);
+      el("tempVal").textContent = fmtTemp(latest.temp, 1);
+      const altUnitVal = state.unit === "F"
+        ? `${latest.temp.toFixed(1)} °C`
+        : `${(latest.temp * 9 / 5 + 32).toFixed(1)} °F`;
       const hi = calcHeatIndex(latest.temp, latest.hum);
-      el("tempSub").textContent = `${tf} °F · Feels like ${hi !== null ? hi.toFixed(1) : "--"} °C`;
+      el("tempSub").textContent = `${altUnitVal} · Feels like ${hi !== null ? fmtTemp(hi, 1) : "--"} ${tempSymbol()}`;
     }
     const tStats = statsOf(feeds.map((f) => f.temp));
     if (tStats) {
-      el("tempMin").textContent = `${tStats.min.toFixed(1)}°`;
-      el("tempAvg").textContent = `${tStats.avg.toFixed(1)}°`;
-      el("tempMax").textContent = `${tStats.max.toFixed(1)}°`;
+      el("tempMin").textContent = `${fmtTemp(tStats.min, 1)}°`;
+      el("tempAvg").textContent = `${fmtTemp(tStats.avg, 1)}°`;
+      el("tempMax").textContent = `${fmtTemp(tStats.max, 1)}°`;
+      setDeltaBadge("tempDelta", fmtTempDelta(tStats.last - tStats.first), "°", 0.15);
     }
 
     // Humidity
     if (latest.hum !== null) {
       el("humVal").textContent = latest.hum.toFixed(1);
-      el("humSub").textContent = `Dew point ${latest.dew !== null ? latest.dew.toFixed(1) : "--"} °C · ${comfortText(latest.hum)}`;
+      el("humSub").textContent = `Dew point ${latest.dew !== null ? fmtTemp(latest.dew, 1) : "--"} ${tempSymbol()} · ${comfortText(latest.hum)}`;
+      const clamped = Math.max(0, Math.min(100, latest.hum));
+      el("comfortMarker").style.left = `${clamped}%`;
     }
     const hStats = statsOf(feeds.map((f) => f.hum));
     if (hStats) {
       el("humMin").textContent = `${hStats.min.toFixed(1)}%`;
       el("humAvg").textContent = `${hStats.avg.toFixed(1)}%`;
       el("humMax").textContent = `${hStats.max.toFixed(1)}%`;
+      setDeltaBadge("humDelta", hStats.last - hStats.first, "%", 0.5);
     }
 
     // Pressure
@@ -1840,10 +3020,13 @@
       el("pressMin").textContent = pStats.min.toFixed(1);
       el("pressAvg").textContent = pStats.avg.toFixed(1);
       el("pressMax").textContent = pStats.max.toFixed(1);
+      setDeltaBadge("pressDelta", pStats.last - pStats.first, " hPa", 0.2);
     }
 
     // Telemetry strip
-    el("rssiVal").textContent = latestRssi ? rssiQuality(latestRssi.rssi) : "Not reported";
+    const sig = latestRssi ? rssiInfo(latestRssi.rssi) : { text: "Not reported", level: 0 };
+    el("rssiVal").textContent = sig.text;
+    el("signalBars").setAttribute("data-level", String(sig.level));
     el("entryCountVal").textContent = `Entry #${latest.entryId} · ${feeds.length} pts loaded`;
     el("pressSpanNote").textContent = `Ref ${state.qnh.toFixed(2)} hPa`;
     updateLiveTimers();
@@ -1852,25 +3035,119 @@
     renderSparkline(el("sparkTemp"), feeds.map((f) => f.temp), cssVar("--temp"), cssVar("--temp-soft"));
     renderSparkline(el("sparkHum"), feeds.map((f) => f.hum), cssVar("--hum"), cssVar("--hum-soft"));
     renderSparkline(el("sparkPress"), feeds.map((f) => f.press), cssVar("--press"), cssVar("--press-soft"));
+    renderDerivedDiagnostics(feeds, latest);
     renderDualChart();
     renderPressureChart();
+    renderTable();
+  }
 
-    // Recent observations table (latest 12 newest-first)
-    const recent = feeds.slice(-12).reverse();
-    el("obsTableBody").innerHTML = recent.map((f) => {
-      const windCls = f.wind.deg !== null ? "status-text-ok" : "status-text-muted";
-      const windTxt = f.wind.deg !== null ? `${f.wind.label} (${f.wind.deg}°)` : "Calm";
-      return `<tr>
-        <td>#${f.entryId}</td>
-        <td>${formatTableTime(f.ts)}</td>
-        <td class="num">${f.temp !== null ? f.temp.toFixed(2) : "--"}</td>
-        <td class="num">${f.hum !== null ? f.hum.toFixed(1) : "--"}</td>
-        <td class="num">${f.dew !== null ? f.dew.toFixed(1) : "--"}</td>
-        <td class="num">${f.press !== null ? f.press.toFixed(2) : "--"}</td>
-        <td class="${windCls}">${windTxt}</td>
-        <td class="num">${f.rssi !== null ? `${f.rssi} dBm` : "--"}</td>
-      </tr>`;
-    }).join("");
+  function setTag(id, text, cls = "") {
+    const t = el(id);
+    if (!t) return;
+    t.textContent = text;
+    t.className = cls ? `diag-tag ${cls}` : "diag-tag";
+  }
+
+  function renderDerivedDiagnostics(feeds, latest) {
+    el("diagWindowNote").textContent = `${feeds.length} samples · ${formatShortTime(feeds[0].ts)}–${formatShortTime(latest.ts)}`;
+
+    // 1. 3-hour pressure tendency
+    const pt = calc3hPressureTendency(feeds);
+    if (pt) {
+      const sign = pt.rate3h >= 0 ? "+" : "";
+      el("ptVal").textContent = `${sign}${pt.rate3h.toFixed(2)} hPa/3h`;
+      const dSign = pt.rawDelta >= 0 ? "+" : "";
+      el("ptSub").textContent = `${dSign}${pt.rawDelta.toFixed(2)} hPa over ${pt.dtHours.toFixed(1)}h span`;
+      setTag("ptTag", pt.label, pt.cls);
+    } else {
+      el("ptVal").textContent = "--";
+      el("ptSub").textContent = "Need ≥2 pressure points across ≥3m";
+      setTag("ptTag", "N/A");
+    }
+
+    // 2. VPD & Absolute humidity
+    const vpdInfo = latest.temp !== null && latest.hum !== null ? calcVpdAndAbsHum(latest.temp, latest.hum) : null;
+    if (vpdInfo) {
+      el("vpdVal").textContent = `${vpdInfo.vpd.toFixed(2)} kPa`;
+      el("vpdSub").textContent = `Absolute humidity ${vpdInfo.absHum.toFixed(1)} g/m³`;
+      let vpdLbl = "Moderate", vpdCls = "ok";
+      if (vpdInfo.vpd < 0.4) { vpdLbl = "Saturated"; vpdCls = "warn"; }
+      else if (vpdInfo.vpd > 1.6) { vpdLbl = "Dry air"; vpdCls = "warn"; }
+      setTag("vpdTag", vpdLbl, vpdCls);
+    } else {
+      el("vpdVal").textContent = "--";
+      el("vpdSub").textContent = "Absolute humidity -- g/m³";
+      setTag("vpdTag", "N/A");
+    }
+
+    // 3. Wet-bulb temp & dew-point depression
+    const wbC = latest.temp !== null && latest.hum !== null ? calcWetBulbC(latest.temp, latest.hum) : null;
+    const depC = latest.temp !== null && latest.dew !== null ? latest.temp - latest.dew : null;
+    if (wbC !== null && depC !== null) {
+      el("wbVal").textContent = `${fmtTemp(wbC, 1)} ${tempSymbol()}`;
+      const depDisp = fmtTempDelta(depC, 1);
+      el("wbSub").textContent = `Dew-point depression ${depDisp.toFixed(1)} ${tempSymbol()}`;
+      let satLbl = "Dry margin", satCls = "ok";
+      if (depC <= 2.0) { satLbl = "Near fog/rain"; satCls = "warn"; }
+      else if (depC <= 4.0) { satLbl = "Moist air"; satCls = "ok"; }
+      setTag("satTag", satLbl, satCls);
+    } else {
+      el("wbVal").textContent = "--";
+      el("wbSub").textContent = "Dew-point depression --";
+      setTag("satTag", "N/A");
+    }
+
+    // 4. Thermal stress & window extremes with timestamps
+    const hiC = latest.temp !== null && latest.hum !== null ? calcHeatIndex(latest.temp, latest.hum) : null;
+    const tExt = extremesOf(feeds, (f) => f.temp);
+    if (tExt) {
+      const spreadDisp = fmtTempDelta(tExt.max - tExt.min, 1);
+      el("spreadVal").textContent = `Δ ${spreadDisp.toFixed(1)} ${tempSymbol()}`;
+      el("spreadSub").textContent = `Low ${fmtTemp(tExt.min, 1)}° (${formatShortTime(tExt.minTs)}) · High ${fmtTemp(tExt.max, 1)}° (${formatShortTime(tExt.maxTs)})`;
+      el("tempMin").title = `Lowest at ${formatTableTime(tExt.minTs)}`;
+      el("tempMax").title = `Highest at ${formatTableTime(tExt.maxTs)}`;
+    } else {
+      el("spreadVal").textContent = "--";
+      el("spreadSub").textContent = "Peak / low timestamps unavailable";
+    }
+    const band = heatStressBand(hiC);
+    setTag("heatTag", band.label, band.cls);
+
+    const hExt = extremesOf(feeds, (f) => f.hum);
+    if (hExt) {
+      el("humMin").title = `Lowest at ${formatTableTime(hExt.minTs)}`;
+      el("humMax").title = `Highest at ${formatTableTime(hExt.maxTs)}`;
+    }
+    const pExt = extremesOf(feeds, (f) => f.press);
+    if (pExt) {
+      el("pressMin").title = `Lowest at ${formatTableTime(pExt.minTs)}`;
+      el("pressMax").title = `Highest at ${formatTableTime(pExt.maxTs)}`;
+    }
+
+    // 5. Wind persistence & shifts
+    const wp = calcWindPersistence(feeds);
+    if (wp) {
+      el("windPersistVal").textContent = `${wp.pct}% active`;
+      el("windPersistSub").textContent = `${wp.shifts} shift${wp.shifts === 1 ? "" : "s"} · max streak ${wp.maxAct} act / ${wp.maxCalm} calm`;
+      setTag("windPersistTag", wp.active === 0 ? "All calm" : `${wp.active}/${feeds.length}`, wp.active > 0 ? "ok" : "");
+    } else {
+      el("windPersistVal").textContent = "--";
+      el("windPersistSub").textContent = "Shifts & longest streaks";
+      setTag("windPersistTag", "N/A");
+    }
+
+    // 6. IoT link quality & spike filter diagnostics
+    const qa = calcWindowLinkDiagnostics(feeds);
+    if (qa) {
+      el("qaVal").textContent = `${qa.deliveryPct}% delivery`;
+      el("qaSub").textContent = `Med gap ${formatMmSs(qa.medianGap)} · max ${formatDuration(qa.maxGap)} · ${qa.spikes} spike${qa.spikes === 1 ? "" : "s"} filtered`;
+      const qaCls = qa.deliveryPct >= 85 ? "ok" : qa.deliveryPct >= 50 ? "warn" : "err";
+      setTag("qaTag", qa.spikes > 0 ? `${qa.spikes} filtered` : "Clean", qa.spikes > 0 ? "warn" : qaCls);
+    } else {
+      el("qaVal").textContent = "--";
+      el("qaSub").textContent = "Gap stats & spike filter";
+      setTag("qaTag", "N/A");
+    }
   }
 
   function showAlert(msg) {
@@ -1884,7 +3161,9 @@
     }
   }
 
-  async function loadFeeds() {
+  async function loadFeeds(notify = false) {
+    const btn = el("refreshBtn");
+    btn.classList.add("spinning");
     try {
       const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=${state.range}`;
       const res = await fetch(url, { cache: "no-store" });
@@ -1895,7 +3174,6 @@
 
       const nowMs = Date.now();
       if (!state.health || nowMs - state.healthFetchedAtMs >= HEALTH_TTL_MS) {
-        // Fetch 7-day history in parallel for accurate multi-day continuous uptime
         fetch(`https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=2100`, { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .then((longData) => {
@@ -1926,18 +3204,21 @@
       state.countdown = REFRESH_SEC;
       showAlert("");
       renderAll();
+      if (notify) showToast("Station feed refreshed");
     } catch (err) {
       showAlert(`Unable to refresh station feed: ${err.message}`);
+    } finally {
+      setTimeout(() => btn.classList.remove("spinning"), 250);
     }
   }
 
-  // Hover interactivity on charts
+  // Hover & pointer interactivity on charts
   function bindChartHover(canvasId, padLeft, padRight, key) {
     const canvas = el(canvasId);
-    canvas.addEventListener("mousemove", (ev) => {
+    const updateAt = (clientX) => {
       if (!state.feeds.length) return;
       const rect = canvas.getBoundingClientRect();
-      const x = ev.clientX - rect.left;
+      const x = clientX - rect.left;
       const plotW = rect.width - padLeft - padRight;
       const ratio = Math.min(1, Math.max(0, (x - padLeft) / Math.max(1, plotW)));
       const idx = Math.round(ratio * (state.feeds.length - 1));
@@ -1946,16 +3227,18 @@
         if (key === "hoverTempHumIdx") renderDualChart();
         else renderPressureChart();
       }
-    });
-    canvas.addEventListener("mouseleave", () => {
+    };
+    canvas.addEventListener("pointermove", (ev) => updateAt(ev.clientX));
+    canvas.addEventListener("pointerdown", (ev) => updateAt(ev.clientX));
+    canvas.addEventListener("pointerleave", () => {
       state[key] = -1;
       if (key === "hoverTempHumIdx") renderDualChart();
       else renderPressureChart();
     });
   }
 
-  bindChartHover("tempHumChart", 48, 50, "hoverTempHumIdx");
-  bindChartHover("pressChart", 64, 18, "hoverPressIdx");
+  bindChartHover("tempHumChart", 48, 48, "hoverTempHumIdx");
+  bindChartHover("pressChart", 62, 18, "hoverPressIdx");
 
   // Range segmented control
   document.querySelectorAll("[data-range]").forEach((btn) => {
@@ -1965,6 +3248,33 @@
         b.setAttribute("aria-pressed", String(b === btn))
       );
       loadFeeds();
+    });
+  });
+
+  // Unit segmented control
+  function applyUnit(unit) {
+    state.unit = unit;
+    localStorage.setItem("umt-obs-unit", unit);
+    document.querySelectorAll("[data-unit]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.unit === unit))
+    );
+    renderAll();
+  }
+  document.querySelectorAll("[data-unit]").forEach((btn) => {
+    btn.addEventListener("click", () => applyUnit(btn.dataset.unit));
+  });
+  document.querySelectorAll("[data-unit]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.unit === state.unit))
+  );
+
+  // Observation filter control
+  document.querySelectorAll("[data-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.filter = btn.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b === btn))
+      );
+      renderTable();
     });
   });
 
@@ -1981,6 +3291,8 @@
   const savedTheme = localStorage.getItem("umt-obs-theme");
   if (savedTheme === "dark" || savedTheme === "light") {
     applyTheme(savedTheme);
+  } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    applyTheme("dark");
   }
 
   document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
@@ -1993,6 +3305,7 @@
     if (isFinite(v) && v >= 900 && v <= 1080) {
       state.qnh = v;
       renderAll();
+      showToast(`QNH reference set to ${v.toFixed(2)} hPa`);
     }
   });
 
@@ -2015,13 +3328,29 @@
       ].join(","));
     }
     const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `umt-wind-station-${Date.now()}.csv`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Exported ${state.feeds.length} rows to CSV`);
   });
 
-  el("manualRefresh").addEventListener("click", () => loadFeeds());
+  el("manualRefresh").addEventListener("click", () => loadFeeds(true));
+  el("refreshBtn").addEventListener("click", () => loadFeeds(true));
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (ev) => {
+    if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")) return;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const k = ev.key.toLowerCase();
+    if (k === "r") loadFeeds(true);
+    if (k === "t") {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next);
+    }
+  });
 
   window.addEventListener("resize", () => renderAll());
 
