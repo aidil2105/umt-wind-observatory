@@ -1756,7 +1756,7 @@
       <div class="strip-item">
         <span class="strip-head">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
-          Next 5-min upload
+          Next 10-min upload
         </span>
         <span class="strip-val" id="intervalTimerVal">Calculating...</span>
         <span class="strip-sub" id="lastSeenVal">Last reading: --</span>
@@ -1841,6 +1841,52 @@
       </div>
     </section>
 
+    <!-- Battery (VSYS) & Wake Telemetry -->
+    <section class="panel derived-panel" id="batteryPanel" aria-label="Battery and wake telemetry">
+      <div class="panel-header">
+        <h2>Battery &amp; wake telemetry</h2>
+        <div class="log-header-right">
+          <div class="segmented" role="group" aria-label="Diode offset mode">
+            <button type="button" data-diode="0.25" aria-pressed="true" title="Adds 0.25 V Schottky diode drop">Micro-USB (+0.25 V)</button>
+            <button type="button" data-diode="0" aria-pressed="false" title="Direct VSYS pin reading">VSYS pin</button>
+          </div>
+          <span class="panel-note" id="battStatusNote">Parsed from status field</span>
+        </div>
+      </div>
+      <div class="diag-grid">
+        <div class="diag-cell">
+          <div class="diag-label"><span>Battery (VSYS)</span><span class="diag-tag" id="battSocTag">--</span></div>
+          <div class="diag-val" id="battVsysVal">--</div>
+          <div class="diag-sub" id="battCellSub">Est. cell -- V (1S Li-ion OCV curve)</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Discharge rate (OLS)</span><span class="diag-tag" id="battConfTag">--</span></div>
+          <div class="diag-val" id="battRateVal">--</div>
+          <div class="diag-sub" id="battSpanSub">Least-squares across battery span</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Est. remaining runtime</span><span class="diag-tag" id="battWeekTag">--</span></div>
+          <div class="diag-val" id="battEtaVal">--</div>
+          <div class="diag-sub" id="battEtaSub">Conservative 3.35 V brownout &middot; 3.20 V nominal</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Wake duration</span><span class="diag-tag" id="wakeTag">--</span></div>
+          <div class="diag-val" id="wakeVal">--</div>
+          <div class="diag-sub" id="wakeSub">Avg across window</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Static IP cache hit rate</span><span class="diag-tag" id="ipCacheTag">--</span></div>
+          <div class="diag-val" id="ipCacheVal">--</div>
+          <div class="diag-sub" id="ipCacheSub">Avoids DHCP wait on wake</div>
+        </div>
+        <div class="diag-cell">
+          <div class="diag-label"><span>Firmware status flag</span><span class="diag-tag" id="fwFlagTag">--</span></div>
+          <div class="diag-val" id="fwFlagVal">--</div>
+          <div class="diag-sub" id="fwFlagSub">Latest status payload</div>
+        </div>
+      </div>
+    </section>
+
     <!-- Derived Atmospheric & Link Diagnostics -->
     <section class="panel derived-panel" aria-label="Derived atmospheric and link diagnostics">
       <div class="panel-header">
@@ -1904,11 +1950,12 @@
               <th class="num" id="thDew">Dew point (&deg;C)</th>
               <th class="num">Pressure (hPa)</th>
               <th>Wind heading</th>
+              <th class="num">VSYS (V)</th>
               <th class="num">Wi-Fi RSSI</th>
             </tr>
           </thead>
           <tbody id="obsTableBody">
-            <tr><td colspan="8" class="status-text-muted">Loading observations from ThingSpeak...</td></tr>
+            <tr><td colspan="9" class="status-text-muted">Loading observations from ThingSpeak...</td></tr>
           </tbody>
         </table>
       </div>
@@ -1931,7 +1978,7 @@
 <script>
 (() => {
   const CHANNEL_ID = "3621323";
-  const EXPECTED_INTERVAL_SEC = 300;
+  const EXPECTED_INTERVAL_SEC = 600;
   const MAX_GAP_SEC = EXPECTED_INTERVAL_SEC * 3 + 90;
   const REFRESH_SEC = 30;
   const HEALTH_TTL_MS = 60_000;
@@ -1939,6 +1986,7 @@
   const state = {
     range: 60,
     unit: localStorage.getItem("umt-obs-unit") === "F" ? "F" : "C",
+    diodeOffset: localStorage.getItem("umt-obs-diode") === "0" ? 0 : 0.25,
     filter: "all",
     qnh: 1013.25,
     channel: null,
@@ -2111,6 +2159,23 @@
     return { label: full[idx], short: short[idx], deg: Math.round(deg), active };
   }
 
+  function parseStatus(statusStr) {
+    if (typeof statusStr !== "string" || !statusStr) {
+      return { vsys: null, wakeMs: null, ipCacheHit: null, fwFlag: null, rawStatus: null };
+    }
+    const vm = statusStr.match(/(?:^|_)v(\d+(?:\.\d+)?)/i);
+    const wm = statusStr.match(/(?:^|_)w(\d+)/i);
+    const cm = statusStr.match(/(?:^|_)c([01])/i);
+    const sm = statusStr.match(/(?:^|_)s(\d+)/i);
+    return {
+      vsys: vm ? parseFloat(vm[1]) : null,
+      wakeMs: wm ? parseInt(wm[1], 10) : null,
+      ipCacheHit: cm ? cm[1] === "1" : null,
+      fwFlag: sm ? parseInt(sm[1], 10) : null,
+      rawStatus: statusStr.trim(),
+    };
+  }
+
   function parseFeeds(rawFeeds) {
     const parsed = [];
     for (const f of rawFeeds || []) {
@@ -2127,6 +2192,7 @@
       const rssi = f.field8 !== null && f.field8 !== "" ? parseFloat(f.field8) : NaN;
       const ts = f.created_at ? new Date(f.created_at) : new Date();
       const wind = resolveWind(n, e, s, w);
+      const st = parseStatus(f.status);
       parsed.push({
         entryId: Number(f.entry_id || 0),
         ts,
@@ -2138,6 +2204,7 @@
         n, e, s, w,
         wind,
         rssi: isFinite(rssi) ? rssi : null,
+        ...st,
       });
     }
     return parsed;
@@ -2897,7 +2964,7 @@
       : `Latest ${recent.length} of ${feeds.length} entries`;
 
     if (!recent.length) {
-      el("obsTableBody").innerHTML = `<tr><td colspan="8" class="status-text-muted">No matching observations in the current window.</td></tr>`;
+      el("obsTableBody").innerHTML = `<tr><td colspan="9" class="status-text-muted">No matching observations in the current window.</td></tr>`;
       return;
     }
 
@@ -2918,6 +2985,7 @@
         <td class="num">${f.dew !== null ? fmtTemp(f.dew, 1) : "--"}</td>
         <td class="num">${f.press !== null ? f.press.toFixed(2) : "--"}</td>
         <td>${windBadge}</td>
+        <td class="num">${f.vsys !== null ? f.vsys.toFixed(2) : "--"}</td>
         <td class="num">${f.rssi !== null ? `${f.rssi} dBm` : "--"}</td>
       </tr>`;
     }).join("");
@@ -3035,10 +3103,145 @@
     renderSparkline(el("sparkTemp"), feeds.map((f) => f.temp), cssVar("--temp"), cssVar("--temp-soft"));
     renderSparkline(el("sparkHum"), feeds.map((f) => f.hum), cssVar("--hum"), cssVar("--hum-soft"));
     renderSparkline(el("sparkPress"), feeds.map((f) => f.press), cssVar("--press"), cssVar("--press-soft"));
+    renderBatteryTelemetry(feeds);
     renderDerivedDiagnostics(feeds, latest);
     renderDualChart();
     renderPressureChart();
     renderTable();
+  }
+
+  // Piecewise 1S Li-ion / LiPo open-circuit voltage curve (rested cell)
+  function liIonSoc(cellV) {
+    if (!isFinite(cellV)) return null;
+    const pts = [
+      [3.20, 0], [3.35, 3], [3.45, 7], [3.55, 14], [3.65, 25],
+      [3.72, 38], [3.78, 50], [3.84, 62], [3.90, 72],
+      [3.98, 82], [4.06, 90], [4.13, 96], [4.20, 100],
+    ];
+    if (cellV <= pts[0][0]) return 0;
+    if (cellV >= pts[pts.length - 1][0]) return 100;
+    for (let i = 1; i < pts.length; i++) {
+      if (cellV <= pts[i][0]) {
+        const [v0, s0] = pts[i - 1];
+        const [v1, s1] = pts[i];
+        return Math.round(s0 + ((cellV - v0) / (v1 - v0)) * (s1 - s0));
+      }
+    }
+    return 100;
+  }
+
+  function renderBatteryTelemetry(feeds) {
+    const withV = feeds.filter((f) => f.vsys !== null);
+    const latestV = withV.length ? withV[withV.length - 1] : null;
+    const offset = state.diodeOffset;
+
+    if (!latestV) {
+      el("battVsysVal").textContent = "N/A";
+      el("battCellSub").textContent = "No VSYS status telemetry in window";
+      setTag("battSocTag", "No data");
+      el("battRateVal").textContent = "--";
+      el("battSpanSub").textContent = "Waiting for battery readings";
+      setTag("battConfTag", "N/A");
+      el("battEtaVal").textContent = "--";
+      el("battEtaSub").textContent = "Conservative 3.35 V brownout · 3.20 V nominal";
+      setTag("battWeekTag", "N/A");
+    } else {
+      const cellV = latestV.vsys + offset;
+      const soc = liIonSoc(cellV);
+      el("battVsysVal").textContent = `${latestV.vsys.toFixed(2)} V`;
+      el("battCellSub").textContent = `Est. cell ~${cellV.toFixed(2)} V (${offset > 0 ? "+0.25 V diode" : "direct VSYS"})`;
+      const socCls = soc >= 50 ? "ok" : soc >= 25 ? "warn" : "err";
+      setTag("battSocTag", `~${soc}% SoC`, socCls);
+      el("battStatusNote").textContent = latestV.rawStatus ? `Status: ${latestV.rawStatus}` : "Parsed from status field";
+
+      // Ordinary least-squares regression of cell voltage vs time (days)
+      const t0 = withV[0].ts.getTime();
+      const spanHours = (latestV.ts.getTime() - t0) / 3600000;
+      if (withV.length >= 4 && spanHours >= 1.0) {
+        let sumX = 0, sumY = 0, sumXX = 0, sumXY = 0;
+        const n = withV.length;
+        for (const f of withV) {
+          const x = (f.ts.getTime() - t0) / 86400000; // days
+          const y = f.vsys + offset;
+          sumX += x; sumY += y; sumXX += x * x; sumXY += x * y;
+        }
+        const denom = n * sumXX - sumX * sumX;
+        const slopeVPerDay = denom > 0 ? (n * sumXY - sumX * sumY) / denom : 0;
+        const rateMvDay = slopeVPerDay * 1000;
+
+        el("battRateVal").textContent = `${rateMvDay >= 0 ? "+" : ""}${rateMvDay.toFixed(0)} mV/day`;
+        el("battSpanSub").textContent = `OLS across ${spanHours.toFixed(1)} h (${n} samples)`;
+
+        const confLbl = spanHours >= 48 ? "High conf." : spanHours >= 24 ? "Moderate" : "Low (<24h)";
+        const confCls = spanHours >= 48 ? "ok" : spanHours >= 24 ? "ok" : "warn";
+        setTag("battConfTag", confLbl, confCls);
+
+        if (rateMvDay < -2) {
+          const daysCons = Math.max(0, (cellV - 3.35) / (-slopeVPerDay));
+          const daysNom = Math.max(0, (cellV - 3.20) / (-slopeVPerDay));
+          const consSec = daysCons * 86400;
+          const nomSec = daysNom * 86400;
+          el("battEtaVal").textContent = `~${formatDuration(consSec).replace(/\s+\d+m$/, "")}`;
+          el("battEtaSub").textContent = `3.35 V brownout · ~${daysNom.toFixed(1)}d to 3.20 V nominal`;
+          if (daysCons >= 7) setTag("battWeekTag", "≥ 7 days likely", "ok");
+          else if (daysNom >= 7) setTag("battWeekTag", "Borderline 7d", "warn");
+          else setTag("battWeekTag", "< 7 days", "err");
+        } else if (rateMvDay > 5) {
+          el("battEtaVal").textContent = "Charging / USB";
+          el("battEtaSub").textContent = "Voltage trending upward";
+          setTag("battWeekTag", "Rising", "ok");
+        } else {
+          el("battEtaVal").textContent = "Flat plateau";
+          el("battEtaSub").textContent = "Too flat for linear ETA — check SoC %";
+          setTag("battWeekTag", "Stable", "ok");
+        }
+      } else {
+        el("battRateVal").textContent = "--";
+        el("battSpanSub").textContent = `Need ≥1 h battery span (${spanHours.toFixed(1)} h)`;
+        setTag("battConfTag", "Short span", "warn");
+        el("battEtaVal").textContent = "--";
+        el("battEtaSub").textContent = "Conservative 3.35 V brownout · 3.20 V nominal";
+        setTag("battWeekTag", "Pending");
+      }
+    }
+
+    // Wake duration & static IP cache hit rate
+    const wakes = feeds.filter((f) => f.wakeMs !== null);
+    if (wakes.length) {
+      const latestW = wakes[wakes.length - 1].wakeMs / 1000;
+      const avgW = wakes.reduce((a, b) => a + b.wakeMs, 0) / wakes.length / 1000;
+      el("wakeVal").textContent = `${latestW.toFixed(2)} s`;
+      el("wakeSub").textContent = `Avg ${avgW.toFixed(2)} s (${wakes.length} wakes)`;
+      setTag("wakeTag", avgW <= 8 ? "Fast" : avgW <= 12 ? "Normal" : "Slow", avgW <= 8 ? "ok" : avgW <= 12 ? "ok" : "warn");
+    } else {
+      el("wakeVal").textContent = "--";
+      el("wakeSub").textContent = "No wake timing reported";
+      setTag("wakeTag", "N/A");
+    }
+
+    const caches = feeds.filter((f) => f.ipCacheHit !== null);
+    if (caches.length) {
+      const hits = caches.filter((f) => f.ipCacheHit).length;
+      const pct = Math.round((hits / caches.length) * 100);
+      el("ipCacheVal").textContent = `${pct}%`;
+      el("ipCacheSub").textContent = `${hits}/${caches.length} wakes used static IP`;
+      setTag("ipCacheTag", pct >= 80 ? "Healthy" : "DHCP churn", pct >= 80 ? "ok" : "warn");
+    } else {
+      el("ipCacheVal").textContent = "--";
+      el("ipCacheSub").textContent = "No IP cache telemetry";
+      setTag("ipCacheTag", "N/A");
+    }
+
+    const latestFlag = [...feeds].reverse().find((f) => f.fwFlag !== null);
+    if (latestFlag) {
+      el("fwFlagVal").textContent = `s${latestFlag.fwFlag}`;
+      el("fwFlagSub").textContent = latestFlag.fwFlag === 0 ? "All sensors OK" : `Status code ${latestFlag.fwFlag}`;
+      setTag("fwFlagTag", latestFlag.fwFlag === 0 ? "OK" : "Check", latestFlag.fwFlag === 0 ? "ok" : "warn");
+    } else {
+      el("fwFlagVal").textContent = "--";
+      el("fwFlagSub").textContent = "No flag reported";
+      setTag("fwFlagTag", "N/A");
+    }
   }
 
   function setTag(id, text, cls = "") {
@@ -3165,7 +3368,7 @@
     const btn = el("refreshBtn");
     btn.classList.add("spinning");
     try {
-      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=${state.range}`;
+      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=${state.range}&status=true`;
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) throw new Error(`ThingSpeak HTTP ${res.status}`);
       const data = await res.json();
@@ -3174,7 +3377,7 @@
 
       const nowMs = Date.now();
       if (!state.health || nowMs - state.healthFetchedAtMs >= HEALTH_TTL_MS) {
-        fetch(`https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=2100`, { cache: "no-store" })
+        fetch(`https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=2100&status=true`, { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .then((longData) => {
             if (longData && Array.isArray(longData.feeds)) {
@@ -3266,6 +3469,20 @@
   document.querySelectorAll("[data-unit]").forEach((b) =>
     b.setAttribute("aria-pressed", String(b.dataset.unit === state.unit))
   );
+
+  // Diode offset control
+  function applyDiode(offset) {
+    state.diodeOffset = offset;
+    localStorage.setItem("umt-obs-diode", String(offset));
+    document.querySelectorAll("[data-diode]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(parseFloat(b.dataset.diode) === offset))
+    );
+    renderBatteryTelemetry(state.feeds);
+  }
+  document.querySelectorAll("[data-diode]").forEach((btn) => {
+    btn.addEventListener("click", () => applyDiode(parseFloat(btn.dataset.diode)));
+    btn.setAttribute("aria-pressed", String(parseFloat(btn.dataset.diode) === state.diodeOffset));
+  });
 
   // Observation filter control
   document.querySelectorAll("[data-filter]").forEach((btn) => {
