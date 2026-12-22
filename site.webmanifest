@@ -1,0 +1,23 @@
+{
+  "name": "UMT Wind & Weather Observatory",
+  "short_name": "UMT Wind",
+  "description": "Live environmental telemetry and wind direction observatory for Universiti Malaysia Terengganu (UMT).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#091522",
+  "theme_color": "#091522",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
